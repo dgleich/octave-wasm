@@ -11,6 +11,7 @@ source:
   sha256: e741fde4ee7abe94f74dd2a210041d40cdb89b4bd4c94b36650b47230034fc8d
   patches:
   - patches/0001-Draw-axes-title-in-plotly-toolkit.patch
+  - patches/0002-Draw-dot-marker-at-a-third-of-markersize.patch
 
 build:
   # Local build against our octave (build 100, with SuiteSparse).

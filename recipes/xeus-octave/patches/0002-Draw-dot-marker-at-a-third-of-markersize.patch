@@ -1,0 +1,15 @@
+--- a/src/tk_plotly.cpp
++++ b/src/tk_plotly.cpp
+@@ -978,6 +978,12 @@
+   else  // Otherwise use plotly markers
+     line["marker"]["symbol"] = marker;
+ 
++  // Octave draws the "." marker as a dot about a third of markersize across
++  // (spy uses "." for matrices with 1000 or more nonzeros); full-size circles
++  // turn a large spy plot into a solid blob.
++  if (marker == "." && type != "scatter3d")
++    line["marker"]["size"] = std::max(1.0, markerSize / 3);
++
+   // Filling data
+   if (type == "scatterpolar")
+   {
