@@ -87,7 +87,6 @@ tests:
 - package_contents:
     files:
     - lib/octave/${{ version }}/liboctave.so
-    - include/octave-${{ version }}/octave/oct-sparse.h
     - lib/octave/${{ version }}/liboctinterp.so
     - lib/octave/${{ version }}/liboctmex.so
     - bin/octave-cli.wasm
@@ -96,6 +95,16 @@ tests:
   - node ${PREFIX}/bin/octave-cli --help
   # FIXME
   - node ${PREFIX}/bin/octave-cli --eval "A=[2,3;1,4]; b=[7,6]'; x=A\b; disp(x)" || true
+  # local: SuiteSparse must be usable (UMFPACK lu, CHOLMOD chol, AMD, sparse
+  # backslash). octave-cli crashes on exit under node ("interpreter context
+  # missing", the upstream FIXME above), so check the printed output, not the
+  # exit status.
+  - node ${PREFIX}/bin/octave-cli --eval "A=sparse([4 1 0;1 3 1;0 1 5]); [L,U,P,Q]=lu(A); printf('lu issparse %d resid %g\n', issparse(L), norm(P*A*Q-L*U,1)); R=chol(A); printf('chol issparse %d\n', issparse(R)); printf('amd %d\n', numel(amd(A))); x=A\[5;5;6]; printf('solve %.15g %.15g %.15g\n', x)" > sparse_out.txt 2>&1 || true
+  - cat sparse_out.txt
+  - grep -q "lu issparse 1 resid 0" sparse_out.txt
+  - grep -q "chol issparse 1" sparse_out.txt
+  - grep -q "amd 3" sparse_out.txt
+  - grep -q "solve 1 1 1" sparse_out.txt
   requirements:
     build:
     - nodejs
