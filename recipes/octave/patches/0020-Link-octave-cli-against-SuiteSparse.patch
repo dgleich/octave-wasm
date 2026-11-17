@@ -1,0 +1,20 @@
+From: Octave wasm spike
+Subject: [PATCH 20] Link octave-cli against SuiteSparse
+
+Patch 0004 replaces the libtool link of octave-cli with an explicit list of
+static archives and libraries. That list predates SuiteSparse support, so
+with SuiteSparse enabled the link fails with undefined umfpack_/cholmod_/
+amd_ symbols. Add $(SPARSE_XLIBS) (set by configure from the --with-* options)
+in front of $(LIBS).
+---
+--- a/Makefile.in
++++ b/Makefile.in
+@@ -16509,7 +16509,7 @@
+ 
+ src/octave-cli$(EXEEXT): $(src_octave_cli_OBJECTS) $(src_octave_cli_DEPENDENCIES) $(EXTRA_src_octave_cli_DEPENDENCIES) src/$(am__dirstamp)
+ 	@rm -f src/octave-cli$(EXEEXT)
+-	$(AM_V_CXXLD)$(src_octave_cli_LINK) $(src_octave_cli_OBJECTS) libmex/.libs/liboctmex.a libinterp/.libs/liboctinterp.a liboctave/.libs/liboctave.a libgnu/.libs/libgnu.a $(LIBS)
++	$(AM_V_CXXLD)$(src_octave_cli_LINK) $(src_octave_cli_OBJECTS) libmex/.libs/liboctmex.a libinterp/.libs/liboctinterp.a liboctave/.libs/liboctave.a libgnu/.libs/libgnu.a $(SPARSE_XLIBS) $(LIBS)
+ src/octave_config-octave-config.$(OBJEXT): src/$(am__dirstamp) \
+ 	src/$(DEPDIR)/$(am__dirstamp)
+ 
