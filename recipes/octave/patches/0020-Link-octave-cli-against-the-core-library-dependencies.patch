@@ -1,0 +1,22 @@
+From: Octave wasm spike
+Subject: [PATCH 20] Link octave-cli against the core libraries' dependencies
+
+Patch 0004 replaces the libtool link of octave-cli with an explicit list of
+static archives (liboctmex.a, liboctinterp.a, liboctave.a, libgnu.a) plus
+$(LIBS). Static archives carry no dependency information, so every optional
+library configure enables (SuiteSparse, ARPACK, FFTW, ...) left undefined
+symbols in this link. Add $(LIBOCTINTERP_LINK_DEPS) and
+$(LIBOCTAVE_LINK_DEPS), the dependency lists configure computes for exactly
+these libraries and that libtool would otherwise have used.
+---
+--- a/Makefile.in
++++ b/Makefile.in
+@@ -16509,7 +16509,7 @@
+ 
+ src/octave-cli$(EXEEXT): $(src_octave_cli_OBJECTS) $(src_octave_cli_DEPENDENCIES) $(EXTRA_src_octave_cli_DEPENDENCIES) src/$(am__dirstamp)
+ 	@rm -f src/octave-cli$(EXEEXT)
+-	$(AM_V_CXXLD)$(src_octave_cli_LINK) $(src_octave_cli_OBJECTS) libmex/.libs/liboctmex.a libinterp/.libs/liboctinterp.a liboctave/.libs/liboctave.a libgnu/.libs/libgnu.a $(LIBS)
++	$(AM_V_CXXLD)$(src_octave_cli_LINK) $(src_octave_cli_OBJECTS) libmex/.libs/liboctmex.a libinterp/.libs/liboctinterp.a liboctave/.libs/liboctave.a libgnu/.libs/libgnu.a $(LIBOCTINTERP_LINK_DEPS) $(LIBOCTAVE_LINK_DEPS) $(LIBS)
+ src/octave_config-octave-config.$(OBJEXT): src/$(am__dirstamp) \
+ 	src/$(DEPDIR)/$(am__dirstamp)
+ 

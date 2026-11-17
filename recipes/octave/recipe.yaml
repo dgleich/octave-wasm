@@ -32,7 +32,7 @@ source:
   - patches/0018-FIXME-abort-calls-native-code-failure.patch
   - patches/0019-FIXME-memory-leaks.patch
   # local: SuiteSparse support (see ../../BUILD.md)
-  - patches/0020-Link-octave-cli-against-SuiteSparse-and-ARPACK.patch
+  - patches/0020-Link-octave-cli-against-the-core-library-dependencies.patch
   # local: Fortran callbacks (lsode, dassl, daspk, dasrt, quad) trapped on wasm
   - patches/0021-Match-Fortran-callback-signatures-exactly.patch
 
