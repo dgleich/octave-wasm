@@ -129,3 +129,11 @@ build.sh: --with-fftw3/--with-fftw3f, and the SUNDIALS ida/nvecserial/sunlinsolk
 empack filter: the .oct modules are now excluded by name. __ode15__.oct is kept; fftw.oct (only the fftw() planner knob) stays out.
 
 Package test additions: fft and lsode through octave-cli under node. emt_probe adds ode15s with a sparse Jacobian, which goes through SUNLinSol_KLU; natively that gives 0.905992, equal to the exact semidiscrete solution.
+
+## 2026-11-17 FFTW and the Fortran callback fix verified in the browser; octave-cli link generalized
+
+The FFTW/SUNDIALS build failed once more at the octave-cli link (undefined fftw_*), the third library to break patch 0004's hand-written list. Patch 0020 is now 0020-Link-octave-cli-against-the-core-library-dependencies.patch: it adds $(LIBOCTINTERP_LINK_DEPS) $(LIBOCTAVE_LINK_DEPS), the dependency lists configure computes for liboctinterp/liboctave and libtool would otherwise use, so the next optional library will not break this link again.
+
+Early browser check, with the failed build's liboctave.so/liboctinterp.so swapped into a copy of site/dist (original kernel tarball). tests/emt_probe.m matches native on every line except ode15*: fft 2.828427, ifft 0, lsode/dassl/daspk/dasrt 0.367879, quad 0.333333, plus all earlier lines. So patch 0021 fixes the Fortran callbacks and FFTW works. The ode15* lines fail only because that site lacks __ode15__.oct. I first tried to inject the module by repacking the kernel's octave tarball; the kernel then started ("Octave is ready!") but never answered even `disp(1)`, presumably because the repacked tarball (./-prefixed paths, size) no longer matched jupyterlite-xeus's package metadata. Not pursued: the real build packages it properly.
+
+__ode15__.oct is 15 MB raw, so it evidently links its own copies of SUNDIALS, SuiteSparse and BLAS/LAPACK. Possible later optimization.
