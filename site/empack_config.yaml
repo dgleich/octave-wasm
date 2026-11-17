@@ -1,0 +1,67 @@
+packages:
+  setuptools:
+    exclude_patterns:
+      - pattern: '**/_distutils_hack/**'
+      - pattern: '**/distutils-precedence.pth'
+      - pattern: '**/setuptools/**'
+      - pattern: '**/pkg_resources/_vendor/**'
+  zlib:
+    exclude_patterns:
+      - pattern: '**/so'
+  widgetsnbextension:
+    exclude_patterns:
+      - pattern: '**'
+  numpy:
+    exclude_patterns:
+    - pattern: '**/*.pyx'
+    - pattern: '**/*.pyc'
+    - pattern: '**/*.typed'
+    - pattern: '**/*.egg-info'
+  # --- added for the Octave site -------------------------------------------
+  # A package entry replaces the default list, so repeat the defaults that apply.
+  octave:
+    exclude_patterns:
+      - pattern: 'bin/**'
+      - pattern: '**/tests/**'
+      # Static archives (65 MB): only used when linking xoctave at build time.
+      - pattern: '**/*.a'
+      # C++ headers and pkg-config files: only for building against Octave.
+      - pattern: 'include/**'
+      - pattern: 'lib/pkgconfig/**'
+      # The .oct modules all wrap libraries this build is configured without
+      # (fltk, gnuplot, portaudio/sndfile, qhull, glpk, sundials, fftw, zlib),
+      # so they can only report "unavailable"; about 7 MB each.
+      - pattern: 'lib/octave/*/oct/**'
+      # MEX support library: no MEX compiler in the browser.
+      - pattern: 'lib/octave/*/liboctmex.so'
+      # liboctave.so / liboctinterp.so are fetched separately by the kernel
+      # (the "shared" map in kernel.json, served from xeus/<env>/xoctave/), so
+      # the copies inside the package tarball were a second 54 MB download.
+      - pattern: 'lib/octave/*/liboctave.so'
+      - pattern: 'lib/octave/*/liboctinterp.so'
+      # Desktop integration files.
+      - pattern: 'share/applications/**'
+      - pattern: 'share/icons/**'
+      - pattern: 'share/metainfo/**'
+default:
+  exclude_patterns:
+    - pattern: 'bin/**'
+    - pattern: '**/bin/**'
+    - pattern: 'tests/**'
+    - pattern: '**/tests/**'
+    - pattern: '**/*.ini'
+    - pattern: '**/*.exe'
+    - pattern: '**/*.c'
+    - pattern: '**/*.pxd'
+    - pattern: '**/*.pyx'
+    - pattern: '**/*.pyc'
+    - pattern: '**/*.typed'
+    - pattern: '**/*.egg-info'
+    - pattern: '**/site-packages/pip/_vendor/**'
+    - pattern: '**/idlelib/**'
+    - pattern: '**/ensurepip/**'
+    - pattern: 'Scripts/*'
+    # Excluding jupyter front-end and server extensions
+    - pattern: 'share/jupyter/nbextensions/**'
+    - pattern: 'share/jupyter/labextensions/**'
+    - pattern: 'etc/jupyter/nbconfig/**'
