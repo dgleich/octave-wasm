@@ -38,7 +38,11 @@ requirements:
   - freetype
   run:
   - zlib
-  - plotly
+  # Upstream also lists `plotly` (the Python package) here, only to ship the
+  # jupyterlab-plotly labextension. In JupyterLite that drags Python 3.14 and
+  # plotly-python (16 MB) into the kernel download. The kernel itself only
+  # emits plotly JSON; the site build installs the labextension instead
+  # (scripts/build_all.sh: pip plotly in the site-build venv).
 
 tests:
 - package_contents:

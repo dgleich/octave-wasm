@@ -30,7 +30,7 @@ if [ ! -x "$G/lite/.venv/bin/jupyter" ]; then
   mkdir -p "$G/lite"
   uv venv -q "$G/lite/.venv" --python 3.11
   uv pip install -q --python "$G/lite/.venv/bin/python" \
-     "jupyterlite-core==0.8.7" "jupyterlite-xeus==6.0.0" "playwright==1.65.2"
+     "jupyterlite-core==0.8.7" "jupyterlite-xeus==6.0.0" "playwright==1.65.2" "plotly==7.1.0"
   PLAYWRIGHT_BROWSERS_PATH="$G/lite/browsers" "$G/lite/.venv/bin/playwright" install chromium
   echo "headless Chromium may need: sudo PLAYWRIGHT_BROWSERS_PATH=$G/lite/browsers $G/lite/.venv/bin/playwright install-deps chromium"
 fi
