@@ -42,6 +42,6 @@ tests:
 about:
   homepage: https://people.engr.tamu.edu/davis/suitesparse.html
   repository: https://github.com/DrTimothyAldenDavis/SuiteSparse
-  license: LGPL-2.1-or-later AND BSD-3-Clause AND GPL-2.0-or-later
+  license: GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause AND Apache-2.0
   license_file: LICENSE.txt
   summary: Sparse direct solvers (AMD, CAMD, COLAMD, CCOLAMD, CHOLMOD, UMFPACK, KLU, BTF, CXSparse) as static wasm32 libraries
