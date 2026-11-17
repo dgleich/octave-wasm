@@ -16,6 +16,8 @@ try, p = symamd(S); printf('symamd ok %d\n', numel(p)); catch err, disp(['symamd
 try, p = ccolamd(G); q = csymamd(S); printf('ccolamd/csymamd ok %d %d\n', numel(p), numel(q)); catch err, disp(['ccolamd/csymamd FAILED: ' err.message]); end
 try, [cnt, h, parent] = symbfact(S); printf('symbfact ok, nnz(chol) predicted %d\n', sum(cnt)); catch err, disp(['symbfact FAILED: ' err.message]); end
 try, pe = etree(S); printf('etree ok %d\n', numel(pe)); catch err, disp(['etree FAILED: ' err.message]); end
+try, d = eigs(S, 4, 'sm'); printf('eigs ok, smallest %.6f\n', min(d)); catch err, disp(['eigs FAILED: ' err.message]); end
+try, sv = svds(G, 2); printf('svds ok, largest %.6f\n', sv(1)); catch err, disp(['svds FAILED: ' err.message]); end
 try, p = symrcm(S); printf('symrcm ok %d\n', numel(p)); catch err, disp(['symrcm FAILED: ' err.message]); end
 try, [xp, flag] = pcg(S, ones(300,1), 1e-10, 200); printf('pcg flag %d\n', flag); catch err, disp(['pcg FAILED: ' err.message]); end
 try, [xg2, flag] = gmres(G, ones(300,1), 20, 1e-10, 50); printf('gmres flag %d\n', flag); catch err, disp(['gmres FAILED: ' err.message]); end

@@ -133,6 +133,7 @@ emconfigure ../configure \
    --with-cxsparse-includedir="$PREFIX/include/suitesparse" \
    --with-umfpack-includedir="$PREFIX/include/suitesparse" \
    --with-klu-includedir="$PREFIX/include/suitesparse" \
+   --with-arpack="-larpack $SS_CONFIG" \
    --without-curl \
    --without-spqr \
    --without-fftw3 \
@@ -153,7 +154,7 @@ emconfigure ../configure \
 || { cat config.log; exit 1; }
 
 # Fail early if any SuiteSparse component was silently dropped.
-for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG; do
+for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG ARPACK; do
   grep -q "^#define HAVE_${lib} 1" config.h || { echo "configure did not enable ${lib}"; grep -n -i "${lib}" config.log | tail -30; exit 1; }
 done
 

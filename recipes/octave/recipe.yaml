@@ -66,6 +66,9 @@ requirements:
   - libflang 20.1.*
   # SuiteSparse (static archives, local recipe ../suitesparse)
   - suitesparse 7.12.*
+  # ARPACK for eigs/svds (static, emscripten-forge; flang-compiled, and
+  # Octave's lo-arpack-proto.h already passes the hidden char lengths)
+  - arpack 3.9.*
   - libblas>=3.12
   - liblapack>=3.12
   - pcre2>=10.43
@@ -105,6 +108,9 @@ tests:
   - grep -q "chol issparse 1" sparse_out.txt
   - grep -q "amd 3" sparse_out.txt
   - grep -q "solve 1 1 1" sparse_out.txt
+  - node ${PREFIX}/bin/octave-cli --eval "d = eigs(sparse(diag(1:20)), 3); printf('eigs %g %g %g\n', d)" > eigs_out.txt 2>&1 || true
+  - cat eigs_out.txt
+  - grep -q "eigs 20 19 18" eigs_out.txt
   requirements:
     build:
     - nodejs
