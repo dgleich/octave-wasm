@@ -66,8 +66,15 @@ cd $BUILD_DIR
 # Force autotools to NOT rerun after patches
 find . -name "_build*" -prune -o -exec touch -t $(date +%Y%m%d%H%M) {} \;
 
+# SuiteSparse is linked statically (local recipe ../suitesparse). Static
+# archives carry no dependency information, so every configure link test
+# needs the full chain down to BLAS/LAPACK and the flang runtime.
+SS_CONFIG="-lsuitesparseconfig -llapack -lblas -lFortranRuntime -lFortranDecimal"
+SS_CHOLMOD="-lcholmod -lamd -lcamd -lcolamd -lccolamd $SS_CONFIG"
+
 # Override some tests
-export ac_octave_suitesparseconfig_pkg_check=no
+# (upstream also set ac_octave_suitesparseconfig_pkg_check=no; it is not
+# needed here because the --with-* options above give the libraries directly)
 export gl_cv_func_setlocale_null_all_mtsafe=no
 export gl_cv_func_setlocale_null_one_mtsafe=no
 export ac_octave_spqr_check_for_lib=no
@@ -108,25 +115,34 @@ emconfigure ../configure \
    --disable-threads \
    --disable-fftw-threads \
    --disable-rpath \
-   --without-amd \
-   --without-camd \
-   --without-colamd \
-   --without-ccolamd \
-   --without-cholmod \
+   --with-suitesparseconfig="$SS_CONFIG" \
+   --with-amd="-lamd $SS_CONFIG" \
+   --with-camd="-lcamd $SS_CONFIG" \
+   --with-colamd="-lcolamd $SS_CONFIG" \
+   --with-ccolamd="-lccolamd $SS_CONFIG" \
+   --with-cholmod="$SS_CHOLMOD" \
+   --with-cxsparse="-lcxsparse $SS_CONFIG" \
+   --with-umfpack="-lumfpack $SS_CHOLMOD" \
+   --with-klu="-lklu -lbtf $SS_CHOLMOD" \
+   --with-suitesparseconfig-includedir="$PREFIX/include/suitesparse" \
+   --with-amd-includedir="$PREFIX/include/suitesparse" \
+   --with-camd-includedir="$PREFIX/include/suitesparse" \
+   --with-colamd-includedir="$PREFIX/include/suitesparse" \
+   --with-ccolamd-includedir="$PREFIX/include/suitesparse" \
+   --with-cholmod-includedir="$PREFIX/include/suitesparse" \
+   --with-cxsparse-includedir="$PREFIX/include/suitesparse" \
+   --with-umfpack-includedir="$PREFIX/include/suitesparse" \
+   --with-klu-includedir="$PREFIX/include/suitesparse" \
    --without-curl \
-   --without-cxsparse \
-   --without-suitesparseconfig \
    --without-spqr \
    --without-fftw3 \
    --without-fftw3f \
    --without-glpk \
    --without-glpk \
    --without-hdf5 \
-   --without-klu \
    --without-opengl \
    --without-qhull_r \
    --without-qrupdate \
-   --without-umfpack \
    --without-z \
    --without-framework-carbon \
    --without-framework-opengl \
@@ -134,14 +150,19 @@ emconfigure ../configure \
    --with-magick=Magick++ \
    MAGICK_CFLAGS="$(pkg-config --cflags Magick++)" \
    MAGICK_LIBS="$(pkg-config --libs Magick++)" \
-|| cat config.log
+|| { cat config.log; exit 1; }
+
+# Fail early if any SuiteSparse component was silently dropped.
+for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG; do
+  grep -q "^#define HAVE_${lib} 1" config.h || { echo "configure did not enable ${lib}"; grep -n -i "${lib}" config.log | tail -30; exit 1; }
+done
 
 
 #####################
 # BUILD AND INSTALL #
 #####################
 
-emmake make --jobs 3
+emmake make --jobs ${CPU_COUNT:-3}
 
 emmake make install
 

@@ -1,0 +1,1 @@
+- [Octave wasm SuiteSparse spike](project_octave_wasm.md) — /work: emscripten-forge rattler-build route; SuiteSparse recipe + hidden-len BLAS patch; scripts/rb.sh; WORKLOG.md is the record

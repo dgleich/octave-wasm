@@ -33,7 +33,10 @@ source:
   - patches/0019-FIXME-memory-leaks.patch
 
 build:
-  number: 3
+  # Upstream emscripten-forge is at build 3 without SuiteSparse; this local
+  # build adds SuiteSparse (see ../../BUILD.md). The higher number and the
+  # local channel listed first make the solver pick it.
+  number: 100
 
   files:
     exclude:
@@ -56,7 +59,11 @@ requirements:
   - bison
   - gperf
   host:
-  - libflang
+  # Pin to the flang runtime the published octave 10.3.0 build 3 used: it
+  # ships libFortranRuntime, which -lFortranRuntime below needs.
+  - libflang 20.1.*
+  # SuiteSparse (static archives, local recipe ../suitesparse)
+  - suitesparse 7.12.*
   - libblas>=3.12
   - liblapack>=3.12
   - pcre2>=10.43
@@ -78,6 +85,7 @@ tests:
 - package_contents:
     files:
     - lib/octave/${{ version }}/liboctave.so
+    - include/octave-${{ version }}/octave/oct-sparse.h
     - lib/octave/${{ version }}/liboctinterp.so
     - lib/octave/${{ version }}/liboctmex.so
     - bin/octave-cli.wasm
