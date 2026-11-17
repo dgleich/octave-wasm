@@ -23,7 +23,7 @@ A JupyterLite build of GNU Octave 10.3.0 (xeus-octave kernel, WebAssembly) in wh
 
 The stock emscripten-forge site fetched 182.5 MB raw in a cold load and had no sparse solvers. The savings come from an empack filter that drops static libraries, dead `.oct` modules and duplicate copies of the shared libraries, and from removing Python and plotly-python from the kernel environment.
 
-**5. Reproducible.** `scripts/build_all.sh` builds everything from a clean checkout: tools, then SuiteSparse, Octave and xeus-octave with rattler-build and the emscripten-forge toolchain, then the site. `BUILD.md` explains every change to the upstream recipes and every patch.
+**5. Reproducible.** `scripts/build_all.sh` builds everything from a clean checkout: tools, then SuiteSparse, FFTW, SUNDIALS, Octave and xeus-octave with rattler-build and the emscripten-forge toolchain, then the site. It was run from a fresh clone with nothing reused, and the resulting site passed every browser check above. The output is reproducible in function, not bit-for-bit: the shared libraries embed the absolute build directory path. `BUILD.md` explains every change to the upstream recipes and every patch.
 
 ## Layout
 

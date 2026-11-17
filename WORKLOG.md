@@ -143,3 +143,11 @@ __ode15__.oct is 15 MB raw, so it evidently links its own copies of SUNDIALS, Su
 The octave build with patch 0020 (core link deps), 0021 (Fortran callbacks), FFTW and SUNDIALS succeeded, and its package tests passed under node (lu, __eigs__, fft 2.828427, lsode 0.367879). xeus-octave rebuilt. The site was built from gitignore/output (no tmpchan); the kernel tarball contains __ode15__.oct.
 
 Browser, cold tab: all 28 lines of tests/emt_probe.m are ok and match native Octave 7.3, including ode15s 0.548664, ode15s with a sparse Jacobian (SUNLinSol_KLU) 0.905992 (the exact semidiscrete value), ode15i 0.367783, fft, lsode/dassl/daspk/dasrt and quad. sparse_plot_checks.m has no FAILED lines (deck check ok; eigs, svds ok). figure_checks.m: four figures. Embed page: first result 4.2 s. Cold load: 95 files, 118.7 MB raw, 41.4 MB gzip, 32.2 MB brotli. The increase over 35 MB gzip is mostly __ode15__.oct (15 MB raw, about 5 MB compressed), which is in the always-downloaded octave tarball. Shrinking it (linking it against the symbols liboctave.so already exports instead of its own static copies) is an open optimization.
+
+## 2026-11-17 From-scratch reproduction succeeds
+
+Fresh clone of f46a427 into gitignore/repro, then `scripts/build_all.sh` with nothing reused: pixi, micromamba, the upstream checkout at recipes/UPSTREAM_COMMIT, the rattler-build env, the site venv, Chromium, new rattler and pixi caches. It built suitesparse, fftw, sundials, octave and xeus-octave (each passing its package tests, including octave's lu/__eigs__/fft/lsode tests under node) and then the site, EXIT 0.
+
+Browser checks on gitignore/repro/site/dist: sparse_plot_checks.m has no FAILED lines (deck check ok, ulps 0 0 / 1 0); all 28 emt_probe lines ok; figure_checks.m four figures; embed page first result 4.1 s; cold load 125.4 MB transferred, first result 4.1 s.
+
+The rebuilt liboctave.so and liboctinterp.so are not byte-identical to the ones from /work (1.4-1.8 KB larger). They embed the absolute build directory (rattler-build_octave_<timestamp> under the longer gitignore/repro prefix), which shifts every later offset. So the build is reproducible in function and test results, not bit-for-bit.
