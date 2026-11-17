@@ -1,0 +1,33 @@
+context:
+  name: fftw
+  version: 3.3.10
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://www.fftw.org/fftw-${{ version }}.tar.gz
+  sha256: 56c932549852cddcfafdab3820b0200c7742675be92179e59e6215b340e26467
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - cmake
+  - make
+
+tests:
+- package_contents:
+    files:
+    - include/fftw3.h
+    - lib/libfftw3.a
+    - lib/libfftw3f.a
+
+about:
+  homepage: https://www.fftw.org
+  license: GPL-2.0-or-later
+  license_file: COPYING
+  summary: FFTW 3 (double and single precision) as static wasm32 libraries, for Octave's fft

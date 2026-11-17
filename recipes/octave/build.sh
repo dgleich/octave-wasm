@@ -71,6 +71,9 @@ find . -name "_build*" -prune -o -exec touch -t $(date +%Y%m%d%H%M) {} \;
 # needs the full chain down to BLAS/LAPACK and the flang runtime.
 SS_CONFIG="-lsuitesparseconfig -llapack -lblas -lFortranRuntime -lFortranDecimal"
 SS_CHOLMOD="-lcholmod -lamd -lcamd -lcolamd -lccolamd $SS_CONFIG"
+# SUNDIALS (local recipe ../sundials, static): IDA with dense and KLU linear
+# solvers; same reason for spelling out the whole chain.
+SUN_LIBS="-lsundials_ida -lsundials_sunlinsolklu -lsundials_sunlinsoldense -lsundials_sunmatrixsparse -lsundials_sunmatrixdense -lsundials_sunnonlinsolnewton -lsundials_nvecserial -lsundials_core -lklu -lbtf $SS_CHOLMOD"
 
 # ARPACK: Octave's configure probes it by linking a Fortran program with
 # $F77 (flang). Cross-compiling, that probe cannot work: flang rejects the
@@ -157,10 +160,13 @@ emconfigure ../configure \
    --with-umfpack-includedir="$PREFIX/include/suitesparse" \
    --with-klu-includedir="$PREFIX/include/suitesparse" \
    --with-arpack="-larpack $SS_CONFIG" \
+   --with-sundials_ida="$SUN_LIBS" \
+   --with-sundials_nvecserial="$SUN_LIBS" \
+   --with-sundials_sunlinsolklu="$SUN_LIBS" \
    --without-curl \
    --without-spqr \
-   --without-fftw3 \
-   --without-fftw3f \
+   --with-fftw3="-lfftw3" \
+   --with-fftw3f="-lfftw3f" \
    --without-glpk \
    --without-glpk \
    --without-hdf5 \
@@ -177,7 +183,7 @@ emconfigure ../configure \
 || { cat config.log; exit 1; }
 
 # Fail early if any SuiteSparse component was silently dropped.
-for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG ARPACK; do
+for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG ARPACK FFTW3 FFTW3F SUNDIALS SUNDIALS_SUNLINSOL_KLU; do
   grep -q "^#define HAVE_${lib} 1" config.h || { echo "configure did not enable ${lib}"; grep -n -i "${lib}" config.log | tail -30; exit 1; }
 done
 

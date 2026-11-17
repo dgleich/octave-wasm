@@ -28,10 +28,22 @@ packages:
       # C++ headers and pkg-config files: only for building against Octave.
       - pattern: 'include/**'
       - pattern: 'lib/pkgconfig/**'
-      # The .oct modules all wrap libraries this build is configured without
-      # (fltk, gnuplot, portaudio/sndfile, qhull, glpk, sundials, fftw, zlib),
-      # so they can only report "unavailable"; about 7 MB each.
-      - pattern: 'lib/octave/*/oct/**'
+      # .oct modules that wrap libraries this build is configured without
+      # (fltk, gnuplot, glpk, portaudio/sndfile, qhull, zlib), so they can only
+      # report "unavailable"; about 7 MB each. fftw.oct is only the fftw()
+      # planner-tuning function (fft itself is built in). __ode15__.oct
+      # (ode15s/ode15i, SUNDIALS) is kept.
+      - pattern: 'lib/octave/*/oct/*/__delaunayn__.oct'
+      - pattern: 'lib/octave/*/oct/*/__fltk_uigetfile__.oct'
+      - pattern: 'lib/octave/*/oct/*/__glpk__.oct'
+      - pattern: 'lib/octave/*/oct/*/__init_fltk__.oct'
+      - pattern: 'lib/octave/*/oct/*/__init_gnuplot__.oct'
+      - pattern: 'lib/octave/*/oct/*/__voronoi__.oct'
+      - pattern: 'lib/octave/*/oct/*/audiodevinfo.oct'
+      - pattern: 'lib/octave/*/oct/*/audioread.oct'
+      - pattern: 'lib/octave/*/oct/*/convhulln.oct'
+      - pattern: 'lib/octave/*/oct/*/gzip.oct'
+      - pattern: 'lib/octave/*/oct/*/fftw.oct'
       # MEX support library: no MEX compiler in the browser.
       - pattern: 'lib/octave/*/liboctmex.so'
       # liboctave.so / liboctinterp.so are fetched separately by the kernel

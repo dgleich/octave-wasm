@@ -37,7 +37,7 @@ fi
 
 # --- packages --------------------------------------------------------------
 if [ "${1:-}" != "--skip-packages" ]; then
-  for r in suitesparse octave xeus-octave; do
+  for r in suitesparse fftw sundials octave xeus-octave; do
     echo "== building $r (log: gitignore/logs/$r.log)"
     "$ROOT/scripts/rb.sh" "$ROOT/recipes/$r" > "$G/logs/$r.log" 2>&1 \
       || { tail -40 "$G/logs/$r.log"; exit 1; }

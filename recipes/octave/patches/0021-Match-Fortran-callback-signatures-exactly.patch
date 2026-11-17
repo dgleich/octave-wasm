@@ -1,0 +1,308 @@
+From: Octave wasm spike
+Subject: [PATCH 21] Match Fortran callback signatures exactly (wasm)
+
+Octave passes C++ callbacks to the Fortran integrators (ODEPACK lsode,
+DASSL, DASPK, DASRT) and to QUADPACK. Fortran calls them as SUBROUTINEs with
+an implicit interface, so the indirect call has type (args...) -> void. The
+C++ callbacks returned F77_INT, and two had the wrong number of arguments:
+lsode_f declared a fifth `ierr` that ODEPACK never passes (CALL F (NEQ, T,
+Y, YDOT)), and ddaspk_psol lacked DASPK's sixth PSOL argument WK. Native
+ABIs tolerate this; WebAssembly checks the type of every indirect call and
+traps ("null function or function signature mismatch"), so lsode, dassl,
+daspk, dasrt and quad aborted the kernel.
+
+Make every callback and its pointer typedef return void, drop lsode_f's
+phantom argument (raise an error where it used to write through it), and add
+WK to ddaspk_psol.
+---
+diff --git a/liboctave/numeric/DASPK.cc b/liboctave/numeric/DASPK.cc
+index 388842b..83f7769 100644
+--- a/liboctave/numeric/DASPK.cc
++++ b/liboctave/numeric/DASPK.cc
+@@ -36,16 +36,17 @@
+ #include "lo-error.h"
+ #include "quit.h"
+ 
+-typedef F77_INT (*daspk_fcn_ptr) (const double&, const double *, const double *,
++typedef void (*daspk_fcn_ptr) (const double&, const double *, const double *,
+                                   const double&, double *, F77_INT&, double *,
+                                   F77_INT *);
+ 
+-typedef F77_INT (*daspk_jac_ptr) (const double&, const double *, const double *,
++typedef void (*daspk_jac_ptr) (const double&, const double *, const double *,
+                                   double *, const double&, double *, F77_INT *);
+ 
+-typedef F77_INT (*daspk_psol_ptr) (const F77_INT&, const double&,
+-                                   const double *, const double *,
+-                                   const double *, const double&,
++typedef void (*daspk_psol_ptr) (const F77_INT&, const double&,
++                                const double *, const double *,
++                                const double *, const double *,
++                                const double&,
+                                    const double *, double *, F77_INT *,
+                                    double *, const double&, F77_INT&,
+                                    double *, F77_INT *);
+@@ -65,7 +66,7 @@ static DAEFunc::DAERHSFunc user_fcn;
+ static DAEFunc::DAEJacFunc user_jac;
+ static F77_INT nn;
+ 
+-static F77_INT
++static void
+ ddaspk_f (const double& time, const double *state, const double *deriv,
+           const double&, double *delta, F77_INT& ires, double *, F77_INT *)
+ {
+@@ -96,24 +97,25 @@ ddaspk_f (const double& time, const double *state, const double *deriv,
+         }
+     }
+ 
+-  return 0;
++  return;
+ }
+ 
+ //NEQ, T, Y, YPRIME, SAVR, WK, CJ, WGHT,
+ //C                          WP, IWP, B, EPLIN, IER, RPAR, IPAR)
+ 
+-static F77_INT
++static void
+ ddaspk_psol (const F77_INT&, const double&, const double *,
+-             const double *, const double *, const double&,
++             const double *, const double *, const double *,
++             const double&,
+              const double *, double *, F77_INT *, double *,
+              const double&, F77_INT&, double *, F77_INT *)
+ {
+   (*current_liboctave_error_handler) ("daspk: PSOL is not implemented");
+ 
+-  return 0;
++  return;
+ }
+ 
+-static F77_INT
++static void
+ ddaspk_j (const double& time, const double *state, const double *deriv,
+           double *pd, const double& cj, double *, F77_INT *)
+ {
+@@ -134,7 +136,7 @@ ddaspk_j (const double& time, const double *state, const double *deriv,
+     for (F77_INT i = 0; i < nn; i++)
+       pd[nn * j + i] = tmp_pd.elem (i, j);
+ 
+-  return 0;
++  return;
+ }
+ 
+ ColumnVector
+diff --git a/liboctave/numeric/DASRT.cc b/liboctave/numeric/DASRT.cc
+index 180590f..4637046 100644
+--- a/liboctave/numeric/DASRT.cc
++++ b/liboctave/numeric/DASRT.cc
+@@ -35,13 +35,13 @@
+ #include "lo-error.h"
+ #include "quit.h"
+ 
+-typedef F77_INT (*dasrt_fcn_ptr) (const double&, const double *, const double *,
++typedef void (*dasrt_fcn_ptr) (const double&, const double *, const double *,
+                                   double *, F77_INT&, double *, F77_INT *);
+ 
+-typedef F77_INT (*dasrt_jac_ptr) (const double&, const double *, const double *,
++typedef void (*dasrt_jac_ptr) (const double&, const double *, const double *,
+                                   double *, const double&, double *, F77_INT *);
+ 
+-typedef F77_INT (*dasrt_constr_ptr) (const F77_INT&, const double&,
++typedef void (*dasrt_constr_ptr) (const F77_INT&, const double&,
+                                      const double *, const F77_INT&,
+                                      double *, double *, F77_INT *);
+ 
+@@ -63,7 +63,7 @@ static DAERTFunc::DAERTConstrFunc user_csub;
+ 
+ static F77_INT nn;
+ 
+-static F77_INT
++static void
+ ddasrt_f (const double& t, const double *state, const double *deriv,
+           double *delta, F77_INT& ires, double *, F77_INT *)
+ {
+@@ -90,10 +90,10 @@ ddasrt_f (const double& t, const double *state, const double *deriv,
+         delta[i] = tmp_fval(i);
+     }
+ 
+-  return 0;
++  return;
+ }
+ 
+-F77_INT
++void
+ ddasrt_j (const double& time, const double *state, const double *deriv,
+           double *pd, const double& cj, double *, F77_INT *)
+ {
+@@ -114,10 +114,10 @@ ddasrt_j (const double& time, const double *state, const double *deriv,
+     for (F77_INT i = 0; i < nn; i++)
+       pd[nn * j + i] = tmp_pd.elem (i, j);
+ 
+-  return 0;
++  return;
+ }
+ 
+-static F77_INT
++static void
+ ddasrt_g (const F77_INT& neq, const double& t, const double *state,
+           const F77_INT& m_ng, double *gout, double *, F77_INT *)
+ {
+@@ -132,7 +132,7 @@ ddasrt_g (const F77_INT& neq, const double& t, const double *state,
+   for (F77_INT i = 0; i < m_ng; i++)
+     gout[i] = tmp_fval(i);
+ 
+-  return 0;
++  return;
+ }
+ 
+ void
+diff --git a/liboctave/numeric/DASSL.cc b/liboctave/numeric/DASSL.cc
+index 4d2f11a..e7e3f25 100644
+--- a/liboctave/numeric/DASSL.cc
++++ b/liboctave/numeric/DASSL.cc
+@@ -36,11 +36,11 @@
+ #include "lo-error.h"
+ #include "quit.h"
+ 
+-typedef F77_INT (*dassl_fcn_ptr) (const double&, const double *,
++typedef void (*dassl_fcn_ptr) (const double&, const double *,
+                                   const double *, double *, F77_INT&,
+                                   double *, F77_INT *);
+ 
+-typedef F77_INT (*dassl_jac_ptr) (const double&, const double *,
++typedef void (*dassl_jac_ptr) (const double&, const double *,
+                                   const double *, double *, const double&,
+                                   double *, F77_INT *);
+ 
+@@ -60,7 +60,7 @@ static DAEFunc::DAEJacFunc user_jac;
+ 
+ static F77_INT nn;
+ 
+-static F77_INT
++static void
+ ddassl_f (const double& time, const double *state, const double *deriv,
+           double *delta, F77_INT& ires, double *, F77_INT *)
+ {
+@@ -93,10 +93,10 @@ ddassl_f (const double& time, const double *state, const double *deriv,
+         }
+     }
+ 
+-  return 0;
++  return;
+ }
+ 
+-static F77_INT
++static void
+ ddassl_j (const double& time, const double *state, const double *deriv,
+           double *pd, const double& cj, double *, F77_INT *)
+ {
+@@ -117,7 +117,7 @@ ddassl_j (const double& time, const double *state, const double *deriv,
+     for (F77_INT i = 0; i < nn; i++)
+       pd[nn * j + i] = tmp_pd.elem (i, j);
+ 
+-  return 0;
++  return;
+ }
+ 
+ ColumnVector
+diff --git a/liboctave/numeric/LSODE.cc b/liboctave/numeric/LSODE.cc
+index b68fd12..8718b1c 100644
+--- a/liboctave/numeric/LSODE.cc
++++ b/liboctave/numeric/LSODE.cc
+@@ -35,10 +35,10 @@
+ #include "lo-error.h"
+ #include "quit.h"
+ 
+-typedef F77_INT (*lsode_fcn_ptr) (const F77_INT&, const double&, double *,
+-                                  double *, F77_INT&);
++typedef void (*lsode_fcn_ptr) (const F77_INT&, const double&, double *,
++                               double *);
+ 
+-typedef F77_INT (*lsode_jac_ptr) (const F77_INT&, const double&, double *,
++typedef void (*lsode_jac_ptr) (const F77_INT&, const double&, double *,
+                                   const F77_INT&, const F77_INT&, double *,
+                                   const F77_INT&);
+ 
+@@ -57,9 +57,8 @@ static ODEFunc::ODEJacFunc user_jac;
+ static ColumnVector *tmp_x;
+ static bool user_jac_ignore_ml_mu;
+ 
+-static F77_INT
+-lsode_f (const F77_INT& neq, const double& time, double *, double *deriv,
+-         F77_INT& ierr)
++static void
++lsode_f (const F77_INT& neq, const double& time, double *, double *deriv)
+ {
+   ColumnVector tmp_deriv;
+ 
+@@ -70,17 +69,18 @@ lsode_f (const F77_INT& neq, const double& time, double *, double *deriv,
+   tmp_deriv = (*user_fcn) (*tmp_x, time);
+ 
+   if (tmp_deriv.isempty ())
+-    ierr = -1;
++    (*current_liboctave_error_handler)
++      ("lsode: evaluation of user-supplied function failed");
+   else
+     {
+       for (F77_INT i = 0; i < neq; i++)
+         deriv[i] = tmp_deriv.elem (i);
+     }
+ 
+-  return 0;
++  return;
+ }
+ 
+-static F77_INT
++static void
+ lsode_j (const F77_INT& neq, const double& time, double *,
+          const F77_INT& ml, const F77_INT& mu,
+          double *pd, const F77_INT& nrowpd)
+@@ -104,7 +104,7 @@ lsode_j (const F77_INT& neq, const double& time, double *,
+       for (F77_INT k = i, l = j; k < neq && l < neq; k++, l++)
+         pd[nrowpd * l + k + mu - l] = tmp_jac (k, l);
+ 
+-  return 0;
++  return;
+ }
+ 
+ ColumnVector
+diff --git a/liboctave/numeric/Quad.cc b/liboctave/numeric/Quad.cc
+index 10e9857..6bc5184 100644
+--- a/liboctave/numeric/Quad.cc
++++ b/liboctave/numeric/Quad.cc
+@@ -36,8 +36,8 @@
+ static integrand_fcn user_fcn;
+ static float_integrand_fcn float_user_fcn;
+ 
+-typedef F77_INT (*quad_fcn_ptr) (const double&, int&, double&);
+-typedef F77_INT (*quad_float_fcn_ptr) (const float&, int&, float&);
++typedef void (*quad_fcn_ptr) (const double&, int&, double&);
++typedef void (*quad_float_fcn_ptr) (const float&, int&, float&);
+ 
+ extern "C"
+ {
+@@ -74,20 +74,20 @@ extern "C"
+                          F77_INT *, F77_REAL *);
+ }
+ 
+-static F77_INT
++static void
+ user_function (const double& x, int&, double& result)
+ {
+   result = (*user_fcn) (x);
+ 
+-  return 0;
++  return;
+ }
+ 
+-static F77_INT
++static void
+ float_user_function (const float& x, int&, float& result)
+ {
+   result = (*float_user_fcn) (x);
+ 
+-  return 0;
++  return;
+ }
+ 
+ double

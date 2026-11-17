@@ -1,0 +1,45 @@
+context:
+  name: sundials
+  version: 7.4.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/LLNL/sundials/releases/download/v${{ version }}/sundials-${{ version }}.tar.gz
+  sha256: 679ddacdd77610110e613164e8297d6d0cd35bae8e9c3afc8e8ff6f99a1c2a7b
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - make
+  host:
+  # KLU for SUNLinSol_KLU (sparse Jacobians in ode15s/ode15i)
+  - suitesparse 7.12.*
+  - libblas >=3.12
+  - liblapack >=3.12
+  - libflang 20.1.*
+
+tests:
+- package_contents:
+    files:
+    - include/ida/ida.h
+    - include/sunlinsol/sunlinsol_klu.h
+    - lib/libsundials_ida.a
+    - lib/libsundials_nvecserial.a
+    - lib/libsundials_sunlinsolklu.a
+    - lib/libsundials_sunlinsoldense.a
+    - lib/libsundials_core.a
+
+about:
+  homepage: https://computing.llnl.gov/projects/sundials
+  repository: https://github.com/LLNL/sundials
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: SUNDIALS IDA (with dense and KLU linear solvers) as static wasm32 libraries, for Octave's ode15s/ode15i
