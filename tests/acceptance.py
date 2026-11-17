@@ -14,8 +14,10 @@ site, shot = sys.argv[1], sys.argv[2]
 script = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), "sparse_plot_checks.m")
 code = open(script).read()
 
-Handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=site)
-Handler.log_message = lambda *a: None
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+Handler = functools.partial(Quiet, directory=site)
 httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -32,17 +34,20 @@ with sync_playwright() as p:
     browser = p.chromium.launch()
     ctx = browser.new_context(viewport={"width": 1100, "height": 1600})
     page = ctx.new_page()
+    # Count every finished request, including those made by the kernel's web
+    # worker (a page-level CDP session does not see worker traffic).
     cdp = ctx.new_cdp_session(page)
-    cdp.send("Network.enable")
     cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
     nbytes, big = [0], {}
-    urls = {}
-    cdp.on("Network.responseReceived", lambda e: urls.__setitem__(e["requestId"], e["response"]["url"]))
-    def done(e):
-        nbytes[0] += e["encodedDataLength"]
-        if e["encodedDataLength"] > 2_000_000:
-            big[urls.get(e["requestId"], "?")] = e["encodedDataLength"]
-    cdp.on("Network.loadingFinished", done)
+    def done(req):
+        try:
+            n = req.sizes()["responseBodySize"]
+        except Exception:
+            return
+        nbytes[0] += n
+        if n > 2_000_000:
+            big[req.url] = n
+    ctx.on("requestfinished", done)
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
 
@@ -51,7 +56,7 @@ with sync_playwright() as p:
     cells = []
     while time.time() - t0 < 600:
         cells = page.evaluate(PROBE)
-        if t_banner is None and cells and "GNU Octave" in cells[0]["text"]:
+        if t_banner is None and "GNU Octave, version" in page.inner_text("body"):
             t_banner = time.time() - t0
         if t_first is None and len(cells) > 1 and cells[1]["text"].strip():
             t_first = time.time() - t0
