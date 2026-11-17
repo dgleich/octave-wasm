@@ -2,6 +2,8 @@ printf('%s\n', version); t0 = tic;
 A = sparse([101 -100; -100 100.21]); b = [3.090169943749474; 0];
 x = A\b; printf('deck step 1: %.16g %.16g\n', x)
 try, [L,U,P,Q] = lu(A); y = Q*(U\(L\(P*b))); printf('sparse lu: %s %.16g %.16g\n', class(L), y); catch err, disp(['sparse lu FAILED: ' err.message]); end
+ref = [2.554788631821938; 2.549434818702662];  % deck values; allow one unit in the 16th significant digit
+if max(abs(x-ref)) <= 1e-15 && exist('y','var') && max(abs(y-ref)) <= 1e-15, disp('deck check ok (backslash and sparse lu within 1e-15)'); else, disp('deck check FAILED'); end
 rand('seed',1); S = sprand(300,300,0.02); S = S+S' + 10*speye(300);
 try, xs = S\ones(300,1); printf('spd sparse backslash resid %.2e\n', norm(S*xs-1)); catch err, disp(['spd backslash FAILED: ' err.message]); end
 try, R = chol(S); printf('sparse chol ok, issparse=%d\n', issparse(R)); catch err, disp(['chol FAILED: ' err.message]); end

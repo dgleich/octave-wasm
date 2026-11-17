@@ -55,3 +55,7 @@ Deck check: backslash prints `2.554788631821938 2.549434818702662` as required. 
 ## 2026-11-17 print/saveas (bonus item): not working
 
 With the plotly toolkit, `print -dsvg f.svg` goes through __opengl_print__. It warns that octave-svgconvert is missing, falls back to eps conversion, returns without error, and writes no file (`dir('f.svg')` is empty). `print -dpng` and `saveas(gcf,'f.png')` fail with "__ghostscript__: 'gs' (Ghostscript) binary is required". The build has no OpenGL/gl2ps renderer, no Ghostscript and no octave-svgconvert, so Octave's own print path cannot work without porting those. Readers can still save a figure as PNG with the Plotly modebar's camera button. Not pursued further for now. Also added patch 0002 to xeus-octave: the `.` marker is drawn at markersize/3 as in Octave, so large spy plots are no longer solid blobs. Wrote BUILD.md with notes on every patch; licenses checked against SPDX tags (KLU and BTF are LGPL-2.1+, not BSD).
+
+## 2026-11-17 Deck check tolerance
+
+David: allow one digit off in the last place. At full precision, backslash gives 2.5547886318219377 2.5494348187026623 and the sparse LU path gives 2.5547886318219373 2.5494348187026623: exactly 1 ulp apart in x(1) (relative 1.7e-16) and bit-identical in x(2). Native Octave 7.3 gives the same bits. tests/sparse_plot_checks.m now prints `deck check ok` when both paths are within 1e-15 of [2.554788631821938; 2.549434818702662], and `deck check FAILED` otherwise. The raw lines are unchanged.
