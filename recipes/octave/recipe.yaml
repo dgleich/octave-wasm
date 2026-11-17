@@ -108,7 +108,9 @@ tests:
   - grep -q "chol issparse 1" sparse_out.txt
   - grep -q "amd 3" sparse_out.txt
   - grep -q "solve 1 1 1" sparse_out.txt
-  - node ${PREFIX}/bin/octave-cli --eval "d = eigs(sparse(diag(1:20)), 3); printf('eigs %g %g %g\n', d)" > eigs_out.txt 2>&1 || true
+  # eigs itself is an m-file and octave-cli here has no m-file path, so call
+  # the ARPACK builtin underneath it.
+  - node ${PREFIX}/bin/octave-cli --eval "d = __eigs__(sparse(diag(1:20)), 3); printf('eigs %g %g %g\n', d)" > eigs_out.txt 2>&1 || true
   - cat eigs_out.txt
   - grep -q "eigs 20 19 18" eigs_out.txt
   requirements:
