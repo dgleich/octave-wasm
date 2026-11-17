@@ -4,7 +4,7 @@ A JupyterLite build of GNU Octave 10.3.0 (xeus-octave kernel, WebAssembly) in wh
 
 ## Status against HANDOFF.md
 
-**1. Sparse solvers.** `tests/sparse_plot_checks.m` runs in a cold browser tab with no line reporting FAILED. Sparse `[L,U,P,Q] = lu(A)` and general sparse `A\b` use UMFPACK. SPD sparse `A\b` and `chol` (returning a sparse factor) use CHOLMOD, without the "CHOLMOD unavailable" warning. `amd`, `colamd`, `symamd`, `ccolamd`, `csymamd`, `symbfact` and `etree` all work. Fill matches native desktop Octave 7.3 exactly (`nnz(L+U) = 39535` on the 300×300 test, 20462 on the 900×900 Laplacian). KLU is built and linked, but Octave exposes no `klu` function. ARPACK is in as well, so `eigs` and `svds` work (being verified in the browser after the rebuild).
+**1. Sparse solvers.** `tests/sparse_plot_checks.m` runs in a cold browser tab with no line reporting FAILED. Sparse `[L,U,P,Q] = lu(A)` and general sparse `A\b` use UMFPACK. SPD sparse `A\b` and `chol` (returning a sparse factor) use CHOLMOD, without the "CHOLMOD unavailable" warning. `amd`, `colamd`, `symamd`, `ccolamd`, `csymamd`, `symbfact` and `etree` all work. Fill matches native desktop Octave 7.3 exactly (`nnz(L+U) = 39535` on the 300×300 test, 20462 on the 900×900 Laplacian). KLU is built and linked, but Octave exposes no `klu` function. ARPACK is in as well, so `eigs` and `svds` work; `eigs(A,4,'sm')` on the 900×900 Laplacian matches native Octave to all ten printed digits.
 
 **2. Deck check.** Backslash prints `2.554788631821938 2.549434818702662`. The sparse LU path prints `2.554788631821937 2.549434818702662`, 1 ulp lower in the first component, exactly as native Octave does on x86-64. The script checks both against the exact doubles `[2.5547886318219377; 2.5494348187026623]` with a tolerance of 1 ulp and prints `deck check ok (ulps: backslash 0 0, sparse lu 1 0)`. The 16-digit reference by itself does not pin down a double (it parses to ...9382), which is why the check uses 17 digits.
 
@@ -14,8 +14,8 @@ A JupyterLite build of GNU Octave 10.3.0 (xeus-octave kernel, WebAssembly) in wh
 
 | | |
 |---|---|
-| first result, REPL page | 4.3 s after page load |
-| first result, embed page | about 10 s after page load, including the Run click and iframe start |
+| first result, REPL page | 3.8 s after page load |
+| first result, embed page | 4 to 10 s after page load, including the Run click and iframe start |
 | download per cold load | 110 MB raw; 35 MB gzip; 26.5 MB brotli (what a compressing static host would send) |
 | site on disk | about 175 MB |
 
