@@ -1,0 +1,61 @@
+--- a/src/tk_plotly.cpp
++++ b/src/tk_plotly.cpp
+@@ -116,6 +116,58 @@
+ 
+         bool isLegend = !ax.get("tag").isempty() && ax.get("tag").string_value() == "legend";
+ 
++        // Axes title (title(...)). Upstream maps xlabel/ylabel/zlabel but not
++        // the title, so it was silently dropped. Draw it as a paper-referenced
++        // annotation centred above the axes box, where Octave puts it.
++        if (!isLegend)
++        {
++#if OCTAVE_MAJOR_VERSION >= 6
++          auto titleObj = m_interpreter.get_gh_manager().get_object(axisProperties.get_title());
++#else
++          auto titleObj = gh_manager::get_object(axisProperties.get_title());
++#endif
++          if (titleObj && titleObj.isa("text"))
++          {
++            auto& titleProperties = dynamic_cast<octave::text::properties&>(titleObj.get_properties());
++            string_vector lines = titleProperties.get_string().string_vector_value();
++            std::string joined;
++            for (octave_idx_type i = 0; i < lines.numel(); i++)
++            {
++              nl::json piece;
++              text(
++                piece,
++                lines(i),
++                titleProperties.get_interpreter(),
++                titleProperties.get_color_rgb(),
++                titleProperties.get_fontsize()
++              );
++              joined += (i ? "<br>" : "") + piece["text"].get<std::string>();
++            }
++            if (!joined.empty())
++            {
++              nl::json annotation;
++              text(
++                annotation,
++                "",
++                titleProperties.get_interpreter(),
++                titleProperties.get_color_rgb(),
++                titleProperties.get_fontsize()
++              );
++              annotation["text"] = joined;
++              annotation["xref"] = "paper";
++              annotation["yref"] = "paper";
++              annotation["x"] = axisPosition(0) + axisPosition(2) / 2;
++              annotation["y"] = axisPosition(1) + axisPosition(3);
++              annotation["xanchor"] = "center";
++              annotation["yanchor"] = "bottom";
++              annotation["showarrow"] = false;
++              if (titleProperties.get_fontweight() == "bold")
++                annotation["text"] = "<b>" + joined + "</b>";
++              plot["layout"]["annotations"].push_back(annotation);
++            }
++          }
++        }
++
+         if (!ax.get("tag").isempty() && ax.get("tag").string_value() == "polaraxes")
+         {
+           std::string p = "polar" + axNumber;

@@ -9,9 +9,12 @@ package:
 source:
   url: https://github.com/jupyter-xeus/${{ name }}/archive/refs/tags/v${{ version }}.tar.gz
   sha256: e741fde4ee7abe94f74dd2a210041d40cdb89b4bd4c94b36650b47230034fc8d
+  patches:
+  - patches/0001-Draw-axes-title-in-plotly-toolkit.patch
 
 build:
-  number: 0
+  # Local build against our octave (build 100, with SuiteSparse).
+  number: 100
 
 requirements:
   build:
@@ -24,10 +27,11 @@ requirements:
   - xeus-lite >=5,<6
   - nlohmann_json
   - nlohmann_json-abi
-  - octave
+  # our octave with SuiteSparse (local recipe ../octave, build number 100)
+  - octave 10.3.0 *_100
   - libpng
   - zlib
-  - libflang
+  - libflang 20.1.*
   - pcre2 >=10.46
   - libblas >=3.12
   - liblapack >=3.12
