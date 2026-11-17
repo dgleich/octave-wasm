@@ -14,6 +14,8 @@ emt_probe_line('ifft',     @() sprintf('%.3g', norm(ifft(fft(1:8)) - (1:8))));
 emt_probe_line('ode45',    @() sprintf('%.6f', getfield(ode45(@(t,y) -y, [0 1], 1), 'y')(end)));
 emt_probe_line('ode23s',   @() sprintf('%.6f', getfield(ode23s(@(t,y) -100*(y-cos(t)), [0 1], 0), 'y')(end)));
 emt_probe_line('ode15s',   @() sprintf('%.6f', getfield(ode15s(@(t,y) -100*(y-cos(t)), [0 1], 0), 'y')(end)));
+Lap = spdiags([e -2*e e], -1:1, n, n) * (n+1)^2;   % sparse Jacobian -> SUNDIALS KLU path
+emt_probe_line('ode15s sp',@() sprintf('%.6f', getfield(ode15s(@(t,y) Lap*y, [0 0.01], sin(pi*(1:n)'/(n+1)), odeset('Jacobian', @(t,y) Lap)), 'y')(n/2, end)));
 emt_probe_line('ode15i',   @() sprintf('%.6f', getfield(ode15i(@(t,y,yp) yp + y, [0 1], 1, -1), 'y')(end)));
 emt_probe_line('decic',    @() sprintf('%.3f', decic(@(t,y,yp) yp + y, 0, 1, 1, 0, 0)));
 emt_probe_line('qr sparse',@() sprintf('nnz(R)=%d', nnz(qr(A))));
