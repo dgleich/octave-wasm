@@ -163,10 +163,15 @@ emconfigure ../configure \
    --with-sundials_ida="$SUN_LIBS" \
    --with-sundials_nvecserial="$SUN_LIBS" \
    --with-sundials_sunlinsolklu="$SUN_LIBS" \
+   --with-sundials_ida-includedir="$PREFIX/include" \
+   --with-sundials_nvecserial-includedir="$PREFIX/include" \
+   --with-sundials_sunlinsolklu-includedir="$PREFIX/include" \
    --without-curl \
    --without-spqr \
    --with-fftw3="-lfftw3" \
    --with-fftw3f="-lfftw3f" \
+   --with-fftw3-includedir="$PREFIX/include" \
+   --with-fftw3f-includedir="$PREFIX/include" \
    --without-glpk \
    --without-glpk \
    --without-hdf5 \
