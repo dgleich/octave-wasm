@@ -11,7 +11,7 @@
   textarea { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monospace, Menlo, monospace; background: var(--code-bg); border: 1px solid #ddd; border-radius: 4px; padding: .7rem; }
   button { font: 15px system-ui, sans-serif; background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .4rem 1rem; cursor: pointer; }
   .status { font: 13px system-ui, sans-serif; color: var(--muted); margin-left: .6rem; }
-  iframe { width: 100%; height: 34rem; border: 1px solid #ddd; border-radius: 4px; margin-top: .6rem; background: #fff; }
+  iframe { width: 100%; height: 36rem; border: 1px solid #ddd; border-radius: 4px; margin-top: .6rem; background: #fff; }
 </style>
 </head>
 <body>
@@ -33,23 +33,44 @@ figure; spy(L+U); title('L+U with UMFPACK column ordering');</textarea>
 
 <script>
 // Each runnable block gets its own JupyterLite REPL in an iframe. The code is
-// passed through the REPL's `code` URL parameter and runs on load.
+// passed through the REPL's `code` URL parameter and runs as soon as the
+// kernel is up. The iframe is same-origin, so this page can watch its DOM to
+// report time to the first result and to scroll the console back to the top
+// once the output stops changing (the REPL keeps it scrolled to the bottom).
+// The prompt below the output stays, so readers can keep typing Octave there.
 const REPL = '../repl/index.html';
 for (const block of document.querySelectorAll('.runnable')) {
   const button = block.querySelector('button');
   const status = block.querySelector('.status');
   button.addEventListener('click', () => {
     const code = block.querySelector('textarea').value;
+    // Note: the REPL shows its toolbar for any `toolbar` value, so omit it.
     const params = new URLSearchParams({
-      kernel: 'xoctave', toolbar: '0', showBanner: '0',
-      promptCellPosition: 'none', code,
+      kernel: 'xoctave', showBanner: '0', hideCodeInput: '1', code,
     });
     let frame = block.querySelector('iframe');
     if (!frame) { frame = document.createElement('iframe'); block.appendChild(frame); }
     const t0 = performance.now();
     status.textContent = 'starting Octave...';
-    frame.onload = () => { status.textContent = `page loaded in ${((performance.now()-t0)/1000).toFixed(1)} s; kernel starting`; };
     frame.src = `${REPL}?${params}`;
+    clearInterval(frame._watch);
+    let seen = false, lastHeight = -1, stableSince = 0, reset = false, tFirst = 0;
+    frame._watch = setInterval(() => {
+      const doc = frame.contentDocument;
+      const content = doc && doc.querySelector('.jp-CodeConsole-content');
+      const outs = content ? content.querySelectorAll('.jp-OutputArea-output') : [];
+      if (!seen && outs.length) {
+        seen = true;
+        tFirst = performance.now();
+        status.textContent = `first result ${((tFirst - t0) / 1000).toFixed(1)} s after Run`;
+      }
+      if (!seen) return;
+      // Figures keep arriving and the REPL re-scrolls to the bottom each time,
+      // so reset to the top whenever the output height has settled for 1 s.
+      if (content.scrollHeight !== lastHeight) { lastHeight = content.scrollHeight; stableSince = performance.now(); reset = false; }
+      else if (!reset && performance.now() - stableSince > 1000) { content.scrollTop = 0; reset = true; }
+      if (performance.now() - tFirst > 20000) clearInterval(frame._watch);
+    }, 250);
   });
 }
 </script>

@@ -38,13 +38,14 @@ with sync_playwright() as p:
     # worker (a page-level CDP session does not see worker traffic).
     cdp = ctx.new_cdp_session(page)
     cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
-    nbytes, big = [0], {}
+    nbytes, big, fetched = [0], {}, []
     def done(req):
         try:
             n = req.sizes()["responseBodySize"]
         except Exception:
             return
         nbytes[0] += n
+        fetched.append((req.url, n))
         if n > 2_000_000:
             big[req.url] = n
     ctx.on("requestfinished", done)
@@ -69,6 +70,9 @@ with sync_playwright() as p:
     page.screenshot(path=shot, full_page=True)
     browser.close()
 httpd.shutdown()
+import json
+with open(shot + ".fetched.json", "w") as f:   # for tests/compressed_size.py
+    json.dump([[u.split(str(port), 1)[-1].split("?")[0], n] for u, n in fetched], f)
 
 print(f"transferred {nbytes[0]/1e6:.1f} MB; banner {t_banner and round(t_banner,1)} s; "
       f"first result {t_first and round(t_first,1)} s; done {t_done:.1f} s")

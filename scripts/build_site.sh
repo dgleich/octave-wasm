@@ -5,7 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 G="$ROOT/gitignore"
 B="$G/site-build"
 rm -rf "$B" && mkdir -p "$B"
-sed "s#@LOCAL_CHANNEL@#file://$G/output#" "$ROOT/site/environment.yml.in" > "$B/environment.yml"
+CHAN="$(cd "${SITE_CHANNEL:-$G/output}" && pwd)"
+sed "s#@LOCAL_CHANNEL@#file://$CHAN#" "$ROOT/site/environment.yml.in" > "$B/environment.yml"
 cp -r "$ROOT/site/files" "$B/files" 2>/dev/null || true
 cd "$B"
 PATH="$G/bin:$PATH" MAMBA_ROOT_PREFIX="$G/mamba" \

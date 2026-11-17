@@ -29,7 +29,7 @@ requirements:
   - nlohmann_json
   - nlohmann_json-abi
   # our octave with SuiteSparse (local recipe ../octave, build number 100)
-  - octave 10.3.0 *_100
+  - octave ==10.3.0 *_100
   - libpng
   - zlib
   - libflang 20.1.*

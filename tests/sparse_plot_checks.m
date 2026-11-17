@@ -11,6 +11,11 @@ G = sprand(300,300,0.02) + 10*speye(300);
 try, xg = G\ones(300,1); printf('general sparse backslash resid %.2e\n', norm(G*xg-1)); catch err, disp(['general backslash FAILED: ' err.message]); end
 try, [L,U,P,Q] = lu(G); printf('sparse lu 300: nnz(L+U)=%d resid %.2e\n', nnz(L)+nnz(U), norm(P*G*Q - L*U, 1)); catch err, disp(['sparse lu 300 FAILED: ' err.message]); end
 try, p = amd(S); printf('amd ok %d\n', numel(p)); catch err, disp(['amd FAILED: ' err.message]); end
+try, p = colamd(G); printf('colamd ok %d\n', numel(p)); catch err, disp(['colamd FAILED: ' err.message]); end
+try, p = symamd(S); printf('symamd ok %d\n', numel(p)); catch err, disp(['symamd FAILED: ' err.message]); end
+try, p = ccolamd(G); q = csymamd(S); printf('ccolamd/csymamd ok %d %d\n', numel(p), numel(q)); catch err, disp(['ccolamd/csymamd FAILED: ' err.message]); end
+try, [cnt, h, parent] = symbfact(S); printf('symbfact ok, nnz(chol) predicted %d\n', sum(cnt)); catch err, disp(['symbfact FAILED: ' err.message]); end
+try, pe = etree(S); printf('etree ok %d\n', numel(pe)); catch err, disp(['etree FAILED: ' err.message]); end
 try, p = symrcm(S); printf('symrcm ok %d\n', numel(p)); catch err, disp(['symrcm FAILED: ' err.message]); end
 try, [xp, flag] = pcg(S, ones(300,1), 1e-10, 200); printf('pcg flag %d\n', flag); catch err, disp(['pcg FAILED: ' err.message]); end
 try, [xg2, flag] = gmres(G, ones(300,1), 20, 1e-10, 50); printf('gmres flag %d\n', flag); catch err, disp(['gmres FAILED: ' err.message]); end
