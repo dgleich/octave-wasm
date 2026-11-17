@@ -59,3 +59,7 @@ With the plotly toolkit, `print -dsvg f.svg` goes through __opengl_print__. It w
 ## 2026-11-17 Deck check tolerance
 
 David: allow one digit off in the last place. At full precision, backslash gives 2.5547886318219377 2.5494348187026623 and the sparse LU path gives 2.5547886318219373 2.5494348187026623: exactly 1 ulp apart in x(1) (relative 1.7e-16) and bit-identical in x(2). Native Octave 7.3 gives the same bits. tests/sparse_plot_checks.m now prints `deck check ok` when both paths are within 1e-15 of [2.554788631821938; 2.549434818702662], and `deck check FAILED` otherwise. The raw lines are unchanged.
+
+## 2026-11-17 Deck check: 1 ulp, not an absolute tolerance
+
+David: the criterion is at most 1 ulp, not a 1e-15 tolerance. Wrinkle: the 16-digit reference 2.554788631821938 parses to the double 2.5547886318219382, which neither path produces. Against that parsed value backslash is 1 ulp off in both components and sparse LU is 2 ulps off in x(1), so a check against the 16-digit string fails only because 16 digits do not pin down a double. The check now uses the exact doubles written with 17 digits, [2.5547886318219377; 2.5494348187026623] (backslash in native Octave 7.3; the wasm build gives the same bits), and requires max |v - ref| / eps(ref) <= 1 for both paths. Native result: backslash 0 0 ulps, sparse lu 1 0 ulps -> `deck check ok`. The printed 16-digit lines are unchanged.
