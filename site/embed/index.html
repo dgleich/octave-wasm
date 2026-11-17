@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inline Octave demo</title>
+<style>
+  :root { --fg:#1d1d1f; --bg:#fbfbf8; --muted:#666; --code-bg:#f1f0ea; --accent:#2d5d8a; }
+  body { font: 17px/1.55 Georgia, serif; color: var(--fg); background: var(--bg); max-width: 52rem; margin: 2rem auto; padding: 0 16px; }
+  h1 { font-weight: normal; }
+  textarea { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monospace, Menlo, monospace; background: var(--code-bg); border: 1px solid #ddd; border-radius: 4px; padding: .7rem; }
+  button { font: 15px system-ui, sans-serif; background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .4rem 1rem; cursor: pointer; }
+  .status { font: 13px system-ui, sans-serif; color: var(--muted); margin-left: .6rem; }
+  iframe { width: 100%; height: 34rem; border: 1px solid #ddd; border-radius: 4px; margin-top: .6rem; background: #fff; }
+</style>
+</head>
+<body>
+<h1>Sparse LU in the browser</h1>
+<p>The code below runs in GNU Octave compiled to WebAssembly, with UMFPACK and CHOLMOD, inside this page. Nothing is installed and nothing runs on a server. The same code runs unchanged in MATLAB or desktop Octave.</p>
+
+<div class="runnable">
+<textarea rows="9" spellcheck="false">n = 30; e = ones(n,1);
+T = spdiags([-e 2*e -e], -1:1, n, n);
+A = kron(speye(n), T) + kron(T, speye(n));   % 2-D Laplacian, n^2 unknowns
+b = A*ones(n^2,1);
+[L,U,P,Q] = lu(A);                            % UMFPACK
+x = Q*(U\(L\(P*b)));
+printf('residual %.2e, nnz(L+U) = %d\n', norm(A*x-b), nnz(L)+nnz(U));
+figure; spy(A); title('A');
+figure; spy(L+U); title('L+U with UMFPACK column ordering');</textarea>
+<button>Run</button><span class="status"></span>
+</div>
+
+<script>
+// Each runnable block gets its own JupyterLite REPL in an iframe. The code is
+// passed through the REPL's `code` URL parameter and runs on load.
+const REPL = '../repl/index.html';
+for (const block of document.querySelectorAll('.runnable')) {
+  const button = block.querySelector('button');
+  const status = block.querySelector('.status');
+  button.addEventListener('click', () => {
+    const code = block.querySelector('textarea').value;
+    const params = new URLSearchParams({
+      kernel: 'xoctave', toolbar: '0', showBanner: '0',
+      promptCellPosition: 'none', code,
+    });
+    let frame = block.querySelector('iframe');
+    if (!frame) { frame = document.createElement('iframe'); block.appendChild(frame); }
+    const t0 = performance.now();
+    status.textContent = 'starting Octave...';
+    frame.onload = () => { status.textContent = `page loaded in ${((performance.now()-t0)/1000).toFixed(1)} s; kernel starting`; };
+    frame.src = `${REPL}?${params}`;
+  });
+}
+</script>
+</body>
+</html>

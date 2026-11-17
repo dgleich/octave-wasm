@@ -11,3 +11,5 @@ cd "$B"
 PATH="$G/bin:$PATH" MAMBA_ROOT_PREFIX="$G/mamba" \
   "$G/lite/.venv/bin/jupyter" lite build --output-dir "$ROOT/site/dist" 2>&1 | tee "$G/logs/site.log" | tail -5
 du -sh "$ROOT/site/dist"
+# Our own pages next to the JupyterLite apps.
+cp -r "$ROOT/site/embed" "$ROOT/site/dist/embed"
