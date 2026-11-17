@@ -103,3 +103,29 @@ Context (David asked what SciPy and MATLAB use now): SciPy's eigs/eigsh still us
 The ARPACK-enabled octave build compiled and linked (patch 0020 with $(ARPACK_LIBS)) but failed its new package test: `eigs` is an m-file, and octave-cli under node in the test environment has no m-file path (same cause as `mat2str` earlier). The test now calls the builtin `__eigs__` (natively: eigs 20 19 18). rattler-build moved the package to output/broken/. That package's octave-cli prints `eigs 20 19 18` with the corrected command under node. The package content is what the corrected recipe produces; only the embedded recipe/test metadata differs. Rather than spend 35 minutes on a rebuild only to rerun the test, I indexed it into gitignore/tmpchan with suitesparse, built xeus-octave and the site from there, and left the end-to-end recipe check to the from-scratch build_all.sh run.
 
 Cold-tab results on this site (python http.server, no compression): sparse_plot_checks.m has no FAILED lines; deck check ok (ulps 0 0 / 1 0); every ordering ok; eigs ok, smallest 5.823990; svds ok, largest 13.455903; 117.7 MB transferred; first result after 3.8 s. figure_checks.m: four Plotly figures. Embed page: first result 3.9 s after page load, residual 1.42e-14, nnz(L+U) = 20462, two figures. Screenshots gitignore/final_*.png.
+
+## 2026-11-17 What else EMT needs: FFTW, SUNDIALS, and Fortran callbacks
+
+David asked what else an EMT course needs, and whether SUNDIALS is one. tests/emt_probe.m checks one-liners natively and in the browser. Browser gaps:
+
+fft/ifft failed with "support for FFTW was unavailable". There is no fallback FFT in Octave, and emscripten-forge has no fftw.
+
+ode15s/ode15i failed with "'__ode15__' undefined". This needs SUNDIALS IDA (not on emscripten-forge), and my empack filter also dropped __ode15__.oct.
+
+lsode, dassl, daspk, dasrt and quad hung the kernel, and the stock emscripten-forge site hangs too. Under node the packaged octave-cli shows "RuntimeError: null function or function signature mismatch". Octave hands C++ callbacks to the Fortran integrators. Fortran calls them as SUBROUTINEs (indirect call type (args...) -> void), but the C++ callbacks return F77_INT. lsode_f also declares a fifth `ierr` that ODEPACK never passes (CALL F (NEQ, T, Y, YDOT)), a latent upstream bug that writes through a garbage pointer on native too. ddaspk_psol lacks DASPK's sixth PSOL argument WK (15 vs 14). WebAssembly type-checks every indirect call and traps; the browser kernel then just stops answering.
+
+Works already: ode45, ode23s, decic, sparse qr (CXSparse), ilu, ichol, bicgstab, condest, expm, eig, svd, fsolve, fzero, interp1, filter, conv, residue. qz returns 9 elements in Octave 10 vs 3 in Octave 7, an API change, not a defect.
+
+Fixes:
+
+recipes/fftw: FFTW 3.3.10 through its CMake build (its autotools config.sub predates emscripten; CMAKE_POLICY_VERSION_MINIMUM=3.5 because CMake 4 rejects its cmake_minimum_required). Double and float, static PIC, no threads or SIMD.
+
+recipes/sundials: SUNDIALS 7.4.0 (last release before Octave 10.3; Octave 10 uses the v7 SUNContext API), IDA only, double precision, sunindextype 32 bit, KLU from our SuiteSparse through its CMake config ("KLU version: 2.3.6 ... Checking if KLU works... OK").
+
+Octave patch 0021-Match-Fortran-callback-signatures-exactly.patch: every callback and its pointer typedef in LSODE.cc, DASSL.cc, DASPK.cc, DASRT.cc and Quad.cc returns void; lsode_f loses the phantom argument (an empty user result now raises an error instead of writing through it); ddaspk_psol gains WK. Generated against the source with patches 0001-0020 applied.
+
+build.sh: --with-fftw3/--with-fftw3f, and the SUNDIALS ida/nvecserial/sunlinsolklu options with the full static chain. The first attempt failed my HAVE_ check because configure could not find fftw3.h: emcc does not search $PREFIX/include and Octave's flags do not add it. Added explicit --with-<lib>-includedir="$PREFIX/include" for these libraries rather than a global -I. Second attempt: fftw and fftwf found, SUNDIALS API compatible, sunrealtype double, SUNContext_Create, SUNLinSol_KLU all yes.
+
+empack filter: the .oct modules are now excluded by name. __ode15__.oct is kept; fftw.oct (only the fftw() planner knob) stays out.
+
+Package test additions: fft and lsode through octave-cli under node. emt_probe adds ode15s with a sparse Jacobian, which goes through SUNLinSol_KLU; natively that gives 0.905992, equal to the exact semidiscrete solution.
