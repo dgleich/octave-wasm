@@ -72,6 +72,29 @@ find . -name "_build*" -prune -o -exec touch -t $(date +%Y%m%d%H%M) {} \;
 SS_CONFIG="-lsuitesparseconfig -llapack -lblas -lFortranRuntime -lFortranDecimal"
 SS_CHOLMOD="-lcholmod -lamd -lcamd -lcolamd -lccolamd $SS_CONFIG"
 
+# ARPACK: Octave's configure probes it by linking a Fortran program with
+# $F77 (flang). Cross-compiling, that probe cannot work: flang rejects the
+# -fwasm-exceptions in LDFLAGS and cannot link a wasm executable anyway
+# (config.log: "flang-20: error: unknown argument: '-fwasm-exceptions'").
+# Do the same link check with emcc, the real linker, against the same library
+# chain, fail the build if it does not link, and hand configure the result.
+# The package test below runs eigs to show it works.
+cat > arpack_link_check.c <<'EOF'
+#include <stddef.h>
+#define P void *
+/* dseupd: 22 arguments + 3 hidden CHARACTER lengths (howmny, bmat, which) */
+extern void dseupd_(P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P,P, size_t, size_t, size_t);
+int main(void) {
+  volatile int never = 0;
+  if (never) dseupd_(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 1, 1, 1);
+  return 0;
+}
+EOF
+$CC $CFLAGS $LDFLAGS -L$PREFIX/lib arpack_link_check.c -o arpack_link_check.js -larpack $SS_CONFIG 2>&1 | tee arpack_link_check.log
+test -f arpack_link_check.wasm
+if grep -q "signature mismatch: dseupd_" arpack_link_check.log; then echo "dseupd_ signature mismatch"; exit 1; fi
+export octave_cv_lib_arpack=yes
+
 # Override some tests
 # (upstream also set ac_octave_suitesparseconfig_pkg_check=no; it is not
 # needed here because the --with-* options above give the libraries directly)
