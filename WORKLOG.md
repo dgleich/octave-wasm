@@ -23,3 +23,9 @@ Verified in the built libcholmod.a that the imported dgemm_/dtrsm_/zgemm_ have 1
 ## 2026-11-17 Octave recipe with SuiteSparse
 
 recipes/octave and recipes/xeus-octave are imported unchanged in one commit, then edited, so `git diff` against that commit shows every change. Changes: host deps suitesparse 7.12.* and libflang 20.1.* (the published build 3 resolved libflang 20.1.8, which ships libFortranRuntime; a fresh solve would pick 22.x). Build number 100. The --without-<suitesparse> flags are replaced by --with-X="full static lib chain" plus include dirs, because Octave's configure link tests (e.g. UMFPACK is tested with only AMD + BLAS) cannot work against static archives otherwise. A config.h check now fails the build if any HAVE_<lib> is missing, and a configure failure is now fatal (upstream did `|| cat config.log`). make -j uses CPU_COUNT.
+
+## 2026-11-17 Plotting already works in stock xeus-octave (Plotly)
+
+Built the stock site (site/environment-stock.yml, jupyterlite-core 0.8.7 + jupyterlite-xeus 6.0.0). jupyterlite-xeus copies the `jupyterlab-plotly` labextension out of the kernel environment (`post_build:...copy:ext:jupyterlab-plotly`). xeus-octave registers a `plotly` graphics toolkit (src/tk_plotly.cpp) that sends each figure as `application/vnd.plotly.v1+json` display data.
+
+Headless Chromium needed system libraries (`sudo playwright install-deps chromium`). Then `figure; plot(...); figure; spy(...)` in one REPL cell rendered two separate inline Plotly figures, screenshot gitignore/lite/stock_plot.png, 1.6 s for the cell. graphics_toolkit() reports `plotly`. spy's `*` markers are correct (Octave's spy.m uses `*` below 1000 nonzeros and `.` above). Defect: the axes `title(...)` is not drawn, because tk_plotly maps xlabel/ylabel but never reads the axes title object. To be patched in our xeus-octave recipe.
