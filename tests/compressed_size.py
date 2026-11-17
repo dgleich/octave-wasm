@@ -12,7 +12,9 @@ except ImportError:
 site, fetched = sys.argv[1], json.load(open(sys.argv[2]))
 raw = gz = br = 0
 rows = []
-for path, n in fetched:
+# The same file can appear twice (the kernel worker's request and a duplicate
+# requestfinished event); count each path once.
+for path in dict.fromkeys(p for p, _ in fetched):
     f = os.path.join(site, path.lstrip("/"))
     if not os.path.isfile(f):
         f = os.path.join(f, "index.html")
