@@ -1,0 +1,286 @@
+From 160fb638cce27fc5bd4a859ca3b2a934bddf9839 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:07:14 +0000
+Subject: [PATCH 1/9] Run version checks without ver('matlab') in GNU Octave
+
+Octave has no 'matlab' entry for ver or verLessThan. Route both through
+private helpers that report MATLAB 7 behaviour (numeric graphics handles)
+when running in Octave and defer to MATLAB otherwise.
+---
+ eigtool.m                   | 13 ++++++-------
+ eigtool_switch_fn.m         |  5 ++---
+ et_call_num_comp.m          |  3 +--
+ private/aeigs12a.m          | 10 +++++-----
+ private/arpackgui_update.m  |  3 +--
+ private/eigtoolgui.m        |  2 +-
+ private/et_matlab_version.m | 11 +++++++++++
+ private/et_verLessThan.m    | 10 ++++++++++
+ private/find_plot_figure.m  |  4 ++--
+ private/new_matrix.m        |  3 +--
+ private/psa_computation.m   |  3 +--
+ private/setup_print_fig.m   |  3 +--
+ 12 files changed, 42 insertions(+), 28 deletions(-)
+ create mode 100644 private/et_matlab_version.m
+ create mode 100644 private/et_verLessThan.m
+
+diff --git a/eigtool.m b/eigtool.m
+index f8900f7..0dc0500 100644
+--- a/eigtool.m
++++ b/eigtool.m
+@@ -325,7 +325,7 @@ function varargout = eigtool(varargin)
+       else
+         fig = figure;
+       end;
+-      if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me  
++      if ~et_verLessThan('8.4'), fig = fig.Number; end        % me  
+       ps_data.print_plot_num = fig;
+ %% Want the GUI to assume some other number now
+       clear fig;
+@@ -334,7 +334,7 @@ function varargout = eigtool(varargin)
+ 
+ %% Start up the GUI (default to a new figure)
+   if ~exist('fig','var'), fig = eigtoolgui(1);
+-      if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me  
++      if ~et_verLessThan('8.4'), fig = fig.Number; end        % me  
+ 
+ 
+   else % But if a figure number is provided in the options
+@@ -342,15 +342,15 @@ function varargout = eigtool(varargin)
+ % Get the handle to the figure and check that the Tag field
+ % looks like it belongs to the GUI
+       fig = figure(fig);
+-      if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me
++      if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+       if ~strcmp('EigTOOL',get(fig,'Tag')) | isempty(findobj(fig,'Tag','MainAxes')),
+         clf;
+         fig = eigtoolgui(1,-fig);
+-        if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me
++        if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+       end;
+     else 
+       fig = eigtoolgui(1); 
+-      if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me
++      if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+     end
+   end;
+ 
+@@ -381,8 +381,7 @@ function varargout = eigtool(varargin)
+   set(fig,'CurrentAxes',cax);
+ 
+ %% Get the version for different MATLAB 5/6 things
+-  this_matlab = ver('matlab');
+-  this_ver = str2num(this_matlab.Version);
++  this_ver = et_matlab_version;
+ 
+ %% Need this so that check_opts works if no A input
+   if nargin==0, A = 1; end;
+diff --git a/eigtool_switch_fn.m b/eigtool_switch_fn.m
+index ba74a63..25e462b 100644
+--- a/eigtool_switch_fn.m
++++ b/eigtool_switch_fn.m
+@@ -72,7 +72,7 @@ if ~isempty(gcbf) & nargin < 2,
+ else
+   fig = the_fig;
+ end;
+-if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me
++if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+ 
+ 
+ %% Make sure that these global variables still exist (they might
+@@ -86,8 +86,7 @@ if isempty(stop_comp), stop_comp(fig) = 0; end;
+ ps_data=get(fig,'UserData');  
+ 
+ %% Get the version for different MATLAB 5/6 things
+-this_matlab = ver('matlab');
+-this_ver = str2num(this_matlab.Version);
++this_ver = et_matlab_version;
+ 
+ %% Get a handle to the Main Axes and make them the default.
+ cax = findobj(fig,'Tag','MainAxes');
+diff --git a/et_call_num_comp.m b/et_call_num_comp.m
+index 3172ff0..13b46a8 100644
+--- a/et_call_num_comp.m
++++ b/et_call_num_comp.m
+@@ -17,8 +17,7 @@ function et_call_num_comp(routine,fig)
+ 
+ % Get (and set up) some initial bits of data
+ ps_data = get(fig,'UserData');
+-this_matlab = ver('matlab');
+-this_ver = str2num(this_matlab.Version);
++this_ver = et_matlab_version;
+ cax = findobj(fig,'Tag','MainAxes');
+ 
+ % If the menu item is checked, all we want to do is remove the markers
+diff --git a/private/aeigs12a.m b/private/aeigs12a.m
+index e00b528..346cb65 100644
+--- a/private/aeigs12a.m
++++ b/private/aeigs12a.m
+@@ -245,7 +245,7 @@ while (ido ~= 99)
+     t0 = cputime; % start timing ARPACK calls **aupd
+     
+     if isrealprob
+-        if verLessThan('matlab','8.2')                                         % mpe
++        if et_verLessThan('8.2')                                         % mpe
+            arpackc( aupdfun, ido, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+                v, ldv, iparam, ipntr, workd, workl, lworkl, info );
+@@ -261,7 +261,7 @@ while (ido ~= 99)
+         % separate real and imaginary parts. Thus we need both.
+         zworkd(1:2:end-1) = real(workd);
+         zworkd(2:2:end) = imag(workd);
+-        if verLessThan('matlab','8.2')                                         % mpe
++        if et_verLessThan('8.2')                                         % mpe
+            arpackc( aupdfun, ido, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+             zv, ldv, iparam, ipntr, zworkd, workl, lworkl, rwork, info );
+@@ -377,7 +377,7 @@ end
+ 
+ if isrealprob
+     if issymA
+-        if verLessThan('matlab','8.2')                                         % mpe
++        if et_verLessThan('8.2')                                         % mpe
+            arpackc( eupdfun, rvec, 'A', select, ...
+                d, v, ldv, sigma, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+@@ -402,7 +402,7 @@ if isrealprob
+         % If sigma is complex, isrealprob=true and we use [c,z]neupd.
+         % So use sigmar=sigma and sigmai=0 here in dneupd.
+         
+-        if verLessThan('matlab','8.2')                                         % mpe
++        if et_verLessThan('8.2')                                         % mpe
+            arpackc( eupdfun, rvec, 'A', select, ...
+                d, di, v, ldv, sigma, 0, workev, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+@@ -429,7 +429,7 @@ if isrealprob
+     end
+ else
+     zsigma = [real(sigma); imag(sigma)];
+-    if verLessThan('matlab','8.2')                                             % mpe
++    if et_verLessThan('8.2')                                             % mpe
+         arpackc( eupdfun, rvec, 'A', select, ...
+             zd, zv, ldv, zsigma, workev, ...
+           bmat, intconvert(n), whch, nev, tol, resid, ncv, zv, ...
+diff --git a/private/arpackgui_update.m b/private/arpackgui_update.m
+index 8c9fe8d..21bce6d 100644
+--- a/private/arpackgui_update.m
++++ b/private/arpackgui_update.m
+@@ -192,8 +192,7 @@
+ % This code adjusts for MATLAB 7's new "contourgroup" object.          % mpe new
+ % EigTool 2.04 used MATLAB 6 "patch" objects.                          % mpe new
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% mpe new
+-        this_matlab = ver('matlab');                                   % mpe new, from new_matrix.m
+-        this_ver = str2num(this_matlab.Version);                       % mpe new, from new_matrix.m
++        this_ver = et_matlab_version;                       % mpe new, from new_matrix.m
+         if (this_ver>=7)                                               % mpe new
+            mnu_itm_thick = findobj(fig,'Tag','ThickLines');            % mpe new   
+            cur_state_thicklines = get(mnu_itm_thick,'checked');        % mpe new
+diff --git a/private/eigtoolgui.m b/private/eigtoolgui.m
+index 5bccc6a..6591864 100644
+--- a/private/eigtoolgui.m
++++ b/private/eigtoolgui.m
+@@ -276,7 +276,7 @@ h3 = uimenu('Parent',h1, ...
+ 	'Tag','TransientLBInfo');
+ 
+ % Build the 'Numbers' menu
+-if verLessThan('matlab','8.4')        %me
++if et_verLessThan('8.4')        %me
+    build_numbers_menu(h0);
+ else                                  %me
+    build_numbers_menu(h0.Number);     %me
+diff --git a/private/et_matlab_version.m b/private/et_matlab_version.m
+new file mode 100644
+index 0000000..789d994
+--- /dev/null
++++ b/private/et_matlab_version.m
+@@ -0,0 +1,11 @@
++function v = et_matlab_version
++%ET_MATLAB_VERSION  MATLAB version as a number, e.g. 7.14, for EigTool's
++%   version tests (this_ver < 6, this_ver >= 7).  GNU Octave has no
++%   ver('matlab') entry; its graphics follow MATLAB 7 behaviour (numeric
++%   handles), so it reports 7.
++if exist('OCTAVE_VERSION', 'builtin')
++  v = 7;
++else
++  this_matlab = ver('matlab');
++  v = str2num(this_matlab.Version);
++end
+diff --git a/private/et_verLessThan.m b/private/et_verLessThan.m
+new file mode 100644
+index 0000000..7ab884d
+--- /dev/null
++++ b/private/et_verLessThan.m
+@@ -0,0 +1,10 @@
++function tf = et_verLessThan(v)
++%ET_VERLESSTHAN  True if running on a MATLAB release older than version V.
++%   EigTool uses this to tell graphics objects (MATLAB 8.4 and later) from
++%   numeric graphics handles.  GNU Octave has numeric handles and no
++%   'matlab' package for VERLESSTHAN, so it counts as an older release.
++if exist('OCTAVE_VERSION', 'builtin')
++  tf = true;
++else
++  tf = et_verLessThan( v);
++end
+diff --git a/private/find_plot_figure.m b/private/find_plot_figure.m
+index e5cb983..58fce67 100644
+--- a/private/find_plot_figure.m
++++ b/private/find_plot_figure.m
+@@ -29,7 +29,7 @@ function fig = find_plot_figure(guifig,mtype)
+   for i=1:length(figs),
+     if strcmp(get(figs(i),'Tag'),pmtag),
+       fig = figs(i);
+-      if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me
++      if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+       return;
+     end;
+   end;
+@@ -47,7 +47,7 @@ function fig = find_plot_figure(guifig,mtype)
+     fig = figure;
+     set(fig,'Tag',pmtag);
+     set(fig,'Name',[mtype,title_str,'s associated with EigTool (',num2str(guifig),')']);
+-    if ~verLessThan('matlab','8.4'), fig = fig.Number; end        % me
++    if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+   end;
+ 
+ % Add the menu to allow the figure to be kept
+diff --git a/private/new_matrix.m b/private/new_matrix.m
+index 92b0ceb..e6dbb34 100644
+--- a/private/new_matrix.m
++++ b/private/new_matrix.m
+@@ -18,8 +18,7 @@ function ps_data = new_matrix(A,fig,opts)
+   if nargin<3, opts.dummy = 1; end;
+ 
+ %% Get the version for different MATLAB 5/6 things
+-  this_matlab = ver('matlab');
+-  this_ver = str2num(this_matlab.Version);
++  this_ver = et_matlab_version;
+ 
+ %% Check the options which have been input and set the defaults for the rest.
+   [npts, levels, ax, proj_lev, colour, thick_lines, scale_equal, ...
+diff --git a/private/psa_computation.m b/private/psa_computation.m
+index ad1bc4e..991ed26 100644
+--- a/private/psa_computation.m
++++ b/private/psa_computation.m
+@@ -62,8 +62,7 @@ global pause_comp
+ stop_comp = 0;
+ 
+ %% Get the version so we can do the right waitbar thing
+-this_matlab = ver('matlab');
+-this_ver = str2num(this_matlab.Version);
++this_ver = et_matlab_version;
+ 
+ %% Check size of input matrix
+ [m,n] = size(T);
+diff --git a/private/setup_print_fig.m b/private/setup_print_fig.m
+index fe8ec8d..9e40161 100644
+--- a/private/setup_print_fig.m
++++ b/private/setup_print_fig.m
+@@ -93,8 +93,7 @@ function setup_print_fig(Z,x,y,levels,ax,ews,colour, ...
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% mpe new
+ % This code adjusts for MATLAB 7's new "contourgroup" object.          % mpe new
+ % EigTool 2.04 used MATLAB 6 "patch" objects.                          % mpe new
+-        this_matlab = ver('matlab');                                   % mpe new, from new_matrix.m 
+-        this_ver = str2num(this_matlab.Version);                       % mpe new, from new_matrix.m
++        this_ver = et_matlab_version;                       % mpe new, from new_matrix.m
+         if (this_ver>=7)                                               % mpe new
+            if thick_lines,                                             % mpe new
+               set(con_hdl,'linewidth',2);                              % mpe new

@@ -1,0 +1,37 @@
+From 72bde370f4dfedfe1e34ffd601feaae65d1f324c Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:20:55 +0000
+Subject: [PATCH 8/9] Skip inverse Lanczos where the shifted matrix is
+ numerically singular
+
+At grid points inside the roundoff-level pseudospectrum the triangular
+solves in psacore are pure rounding error, and Octave warns that each is
+singular. Check rcond of the shifted triangular factor first (O(n^2), the
+cost of one solve) and record rcond*norm(T1,1), which is within a factor
+sqrt(n) of smin, when it is below eps.
+---
+ private/psacore.m | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/private/psacore.m b/private/psacore.m
+index eaa0fdf..5e1a906 100644
+--- a/private/psacore.m
++++ b/private/psacore.m
+@@ -118,6 +118,17 @@ else
+          T2(1:m+1:end) = cdiaga - zpt';
+        end;
+ 
++% If T1 is singular to working precision, zpt lies inside the roundoff-level
++% pseudospectrum, where inverse Lanczos would iterate on rounding errors
++% (and GNU Octave reports each solve as singular). Record the estimate
++% 1/norm(inv(T1),1) = rcond(T1)*norm(T1,1), within a factor sqrt(n) of
++% smin(T1), instead.
++       rc = rcond(T1);
++       if rc < eps,
++         Z(j,k) = rc*norm(T1,1);
++         continue;
++       end;
++
+        q = qt;
+        qold = zeros(n,1);
+        beta = 0;

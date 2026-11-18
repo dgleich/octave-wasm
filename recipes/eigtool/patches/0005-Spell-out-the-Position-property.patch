@@ -1,0 +1,179 @@
+From 833f211c98b67d545cc2dc685256e184748109db Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:09:34 +0000
+Subject: [PATCH 5/9] Spell out the Position property
+
+Octave rejects the abbreviation 'pos' for axes, where it is ambiguous
+with PositionConstraint.
+---
+ private/add_mycolourbar.m   | 12 ++++++------
+ private/eigtoolgui.m        |  6 +++---
+ private/find_trans_figure.m |  2 +-
+ private/grow_main_axes.m    |  8 ++++----
+ private/tight_axis_box.m    |  8 ++++----
+ resize_et_colourbar.m       |  4 ++--
+ 6 files changed, 20 insertions(+), 20 deletions(-)
+
+diff --git a/private/add_mycolourbar.m b/private/add_mycolourbar.m
+index f5655af..ee74db5 100644
+--- a/private/add_mycolourbar.m
++++ b/private/add_mycolourbar.m
+@@ -32,14 +32,14 @@ if strcmp(con,'off'),
+   if ~isempty(cb_axes),
+     delete(cb_axes);
+     if main_axes~=cb_axes,
+-      a = get(main_axes,'pos');
++      a = get(main_axes,'Position');
+     else
+       main_axes = gca;
+-      a = get(main_axes,'pos');
++      a = get(main_axes,'Position');
+     end;
+     a(1) = a(1)*1.3;
+     a(3) = a(3)*1.1;
+-    set(main_axes,'pos',a);
++    set(main_axes,'Position',a);
+     return;
+   end;
+ end;
+@@ -51,14 +51,14 @@ if isempty(findobj(fig,'Tag','MyColourBar')),
+   tight_axis_box(fig,main_axes);
+ 
+ % Make room for the colourbar
+-  a = get(main_axes,'pos');
++  a = get(main_axes,'Position');
+   a(1) = a(1)/1.3;
+   a(3) = a(3)/1.1;
+-  set(main_axes,'pos',a);
++  set(main_axes,'Position',a);
+ 
+ % Add the colourbar axes
+ %  b = [(a(1)+a(3))*1.05, a(2), a(3)/10, a(4)];
+-  fig_pos = get(fig,'pos');
++  fig_pos = get(fig,'Position');
+   
+   b = [(a(1)+a(3))*1.05, a(2), 0.065*0.48611/fig_pos(3), a(4)];
+   cb_axes = axes('position',b);
+diff --git a/private/eigtoolgui.m b/private/eigtoolgui.m
+index d0c86ae..592d8ef 100644
+--- a/private/eigtoolgui.m
++++ b/private/eigtoolgui.m
+@@ -61,9 +61,9 @@ if fig_no>0,
+   set(h0,'Position',[210   62  526  478]);
+ else
+ % If it's negative, just need to make sure width & height are correct
+-  pos = get(h0,'pos');
++  pos = get(h0,'Position');
+   pos(3:4) = [526 478];
+-  set(h0,'pos',pos);
++  set(h0,'Position',pos);
+ end;
+ %set(h0,'ResizeFcn','doresize(gcbf)');
+ set(h0,'Resize','off');
+@@ -1475,7 +1475,7 @@ SMALL_GUI = getpref('EigTool','SMALL_GUI');
+ % Make the GUI smaller if necessary
+ if SMALL_GUI,
+   shrink_gui(h0,0.86);
+-  h_pos = get(h0,'pos');
++  h_pos = get(h0,'Position');
+   h_pos(1:2) = [26  6];
+   set(h0,'Position',h_pos);
+ else
+diff --git a/private/find_trans_figure.m b/private/find_trans_figure.m
+index cda7d97..1df70a8 100644
+--- a/private/find_trans_figure.m
++++ b/private/find_trans_figure.m
+@@ -160,7 +160,7 @@ function [fig,cax1,cax2,ftype] = find_trans_figure(guifig,ftype,get_h_only)
+               'findobj(',num2str(fig),',''Tag'',''Stop!''))'];
+     uicontrol('Style','pushbutton', ...
+             'callback',cb_str, ...       
+-            'String','Stop','pos',[220 25 120 30],'Tag','Stop!', ...
++            'String','Stop','Position',[220 25 120 30],'Tag','Stop!', ...
+             'BackgroundColor',[1 0.352291792379578 0.25431683106714], ...
+             'Parent',fig);
+   end;
+diff --git a/private/grow_main_axes.m b/private/grow_main_axes.m
+index c11ddbe..22ec7f3 100644
+--- a/private/grow_main_axes.m
++++ b/private/grow_main_axes.m
+@@ -22,7 +22,7 @@ cb_children = get(cb_h,'children');
+ if grow==1 & (strcmp(get(cb_h,'visible'),'on') | strcmp(get(ma_h,'visible'),'off')) ,
+ 
+ % Get the colour bar position and make it invisible
+-  cb_pos = get(cb_h,'pos');
++  cb_pos = get(cb_h,'Position');
+   set(cb_h,'visible','off');
+   for i=1:length(cb_children),
+     set(cb_children(i),'visible','off');
+@@ -30,14 +30,14 @@ if grow==1 & (strcmp(get(cb_h,'visible'),'on') | strcmp(get(ma_h,'visible'),'off
+ 
+ % Save the current position of the axes so that we can return later
+ % (only if the data is not already stored there)
+-  ma_pos = get(ma_h,'pos');
++  ma_pos = get(ma_h,'Position');
+   cur_ud = get(ma_h,'userdata');
+   if isempty(cur_ud), set(ma_h,'userdata',ma_pos); end;
+ 
+ % Extend the axes
+   ma_pos(3) = cb_pos(1)+cb_pos(3)-ma_pos(1);
+ 
+-  set(ma_h,'pos',ma_pos);
++  set(ma_h,'Position',ma_pos);
+ 
+ % If grow==0, we're shrinking them back again
+ elseif grow==0 & strcmp(get(cb_h,'visible'),'off'),
+@@ -51,7 +51,7 @@ elseif grow==0 & strcmp(get(cb_h,'visible'),'off'),
+ % Change the position to that stored in userdata (if it was there)
+   ma_pos = get(ma_h,'userdata');
+   if ~isempty(ma_pos),
+-    set(ma_h,'pos',ma_pos);
++    set(ma_h,'Position',ma_pos);
+   end;
+ 
+ % Turn on the colourbar again
+diff --git a/private/tight_axis_box.m b/private/tight_axis_box.m
+index a376967..2ee22dd 100644
+--- a/private/tight_axis_box.m
++++ b/private/tight_axis_box.m
+@@ -20,8 +20,8 @@ fig_units = get(fig,'units');
+ set(cax,'units','pixels')
+ set(fig,'units','pixels')
+ 
+-fig_pos = get(fig,'pos');
+-p = get(cax,'pos');
++fig_pos = get(fig,'Position');
++p = get(cax,'Position');
+ a = axis(cax);
+ 
+ % Work out where the bottom left & right points of the axis pos
+@@ -57,12 +57,12 @@ hchange = p(4)-p(4)*height_factor;
+ p(4) = p(4)-hchange;
+ 
+ % Now set the axis to the new position
+-set(cax,'pos',p);
++set(cax,'Position',p);
+ 
+ % Give the figure a new size too 
+ fig_pos(3) = fig_pos(3)-wchange;
+ fig_pos(4) = fig_pos(4)-hchange;
+-set(fig,'pos',fig_pos);
++set(fig,'Position',fig_pos);
+ 
+ % Reset the units
+ set(cax,'units',cax_units);
+diff --git a/resize_et_colourbar.m b/resize_et_colourbar.m
+index 42d6d17..f34ce70 100644
+--- a/resize_et_colourbar.m
++++ b/resize_et_colourbar.m
+@@ -18,9 +18,9 @@ cb_units = get(cb_axes,'units');
+ set(cb_axes,'units','pixels');
+ 
+ % Update the width
+-pcb = get(cb_axes,'pos');
++pcb = get(cb_axes,'Position');
+ pcb(3) = 36.35;
+ 
+ % Reset the position and return the units
+-set(cb_axes,'pos',pcb);
++set(cb_axes,'Position',pcb);
+ set(cb_axes,'units',cb_units);

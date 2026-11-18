@@ -1,0 +1,52 @@
+From feabee519a3faf326e7025261dca317ccb980c5e Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:20:55 +0000
+Subject: [PATCH 9/9] Write out gallery(3) and gallery(5); load the Boeing data
+ by path
+
+Octave's gallery has no numbered matrices, so give their entries. Loading
+boeing767 relied on finding the MAT-file in private/ through the load path,
+which Octave warns about; name it by path.
+---
+ boeing_demo.m   | 2 +-
+ gallery3_demo.m | 2 +-
+ gallery5_demo.m | 6 +++++-
+ 3 files changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/boeing_demo.m b/boeing_demo.m
+index 7a5add3..4372549 100644
+--- a/boeing_demo.m
++++ b/boeing_demo.m
+@@ -31,7 +31,7 @@ function B = boeing_demo(mtx)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-load boeing767
++load(fullfile(fileparts(mfilename('fullpath')),'private','boeing767.mat'));
+ 
+ if mtx=='O',
+   B = orig_mtx;
+diff --git a/gallery3_demo.m b/gallery3_demo.m
+index eb0f6ef..a013746 100644
+--- a/gallery3_demo.m
++++ b/gallery3_demo.m
+@@ -11,4 +11,4 @@ function G = gallery3_demo(N)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-  G = gallery(3);
++  G = [-149 -50 -154; 537 180 546; -27 -9 -25];   % gallery(3); Octave's gallery has no numbered matrices
+diff --git a/gallery5_demo.m b/gallery5_demo.m
+index 221d589..7ef4177 100644
+--- a/gallery5_demo.m
++++ b/gallery5_demo.m
+@@ -12,4 +12,8 @@ function G = gallery5_demo(N)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-  G = gallery(5);
++  G = [  -9     11    -21     63    -252     % gallery(5); Octave's gallery
++         70    -69    141   -421    1684     % has no numbered matrices
++       -575    575  -1149   3451  -13801
++       3891  -3891   7782 -23345   93365
++       1024  -1024   2048  -6144   24572];

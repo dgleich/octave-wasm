@@ -1,0 +1,48 @@
+From 7498e4003175e8628813ed216692a99be48852c1 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:09:02 +0000
+Subject: [PATCH 4/9] Pass uicontrol strings as text and spell out radiobutton
+
+MATLAB converts a number given as a uicontrol String to text, Octave
+rejects it; convert ARPACK's k with num2str. 'radio' is an abbreviation
+of the 'radiobutton' style.
+---
+ private/eigtoolgui.m | 4 ++--
+ private/new_matrix.m | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/private/eigtoolgui.m b/private/eigtoolgui.m
+index d1bc512..d0c86ae 100644
+--- a/private/eigtoolgui.m
++++ b/private/eigtoolgui.m
+@@ -1328,7 +1328,7 @@ h1 = uicontrol('Parent',h0, ...
+ 	'HorizontalAlignment','left', ...
+ 	'ListboxTop',0, ...
+ 	'Position',[234   95   95   22.32941], ... % mpe edit
+-	'Style','radio', ...
++	'Style','radiobutton', ...
+         'String','Direct', ...
+ 	'Tag','Direct', ...
+         'Value',1);
+@@ -1342,7 +1342,7 @@ h1 = uicontrol('Parent',h0, ...
+ 	'HorizontalAlignment','left', ...
+ 	'ListboxTop',0, ...
+ 	'Position',[234   73   95   22.32941], ... % mpe edit
+-	'Style','radio', ...
++	'Style','radiobutton', ...
+         'String','ARPACK/eigs', ...
+ 	'Tag','Iterative', ...
+         'Value',0);
+diff --git a/private/new_matrix.m b/private/new_matrix.m
+index e6dbb34..2b51060 100644
+--- a/private/new_matrix.m
++++ b/private/new_matrix.m
+@@ -282,7 +282,7 @@ end;
+ 
+ % Set the ARPACK k parameter
+   hdl = findobj(fig,'Tag','ARPACK_k');
+-  set(hdl,'String',k);
++  set(hdl,'String',num2str(k));
+ 
+ % Set the other ARPACK parameters
+   ps_data.ARPACK_p = p;

@@ -1,0 +1,273 @@
+From 43f579bd88892726d7edc2aeb6d035932405ad83 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:08:16 +0000
+Subject: [PATCH 2/9] Drop MATLAB 5 graphics properties that Octave lacks
+
+DoubleBuffer, WarpToFill/WarpToFillMode and the plotedit promoteoverlay
+CreateFcn date from MATLAB 5 graphics; MATLAB 8.4+ ignores or rejects
+them as well. Use ischar instead of the obsolete isstr.
+---
+ eigtool.m                        | 2 +-
+ num_comp/et_ev_mtx_cond_no.m     | 4 ++--
+ num_comp/et_henrici_no.m         | 4 ++--
+ num_comp/et_numerical_abscissa.m | 4 ++--
+ num_comp/et_psa_abscissa.m       | 4 ++--
+ num_comp/et_psa_radius.m         | 4 ++--
+ num_comp/et_spectral_abscissa.m  | 4 ++--
+ num_comp/et_spectral_radius.m    | 4 ++--
+ private/aeigs60.m                | 2 +-
+ private/aeigs65.m                | 2 +-
+ private/eigtoolgui.m             | 6 ------
+ private/ginput_eigtool.m         | 2 +-
+ 12 files changed, 18 insertions(+), 24 deletions(-)
+
+diff --git a/eigtool.m b/eigtool.m
+index 0dc0500..ed5eae9 100644
+--- a/eigtool.m
++++ b/eigtool.m
+@@ -135,7 +135,7 @@ function varargout = eigtool(varargin)
+ 
+ 
+   if nargin>=1,
+-    if isstr(varargin{1}),
++    if ischar(varargin{1}),
+       data_file = varargin{1};
+     else
+       A = varargin{1};
+diff --git a/num_comp/et_ev_mtx_cond_no.m b/num_comp/et_ev_mtx_cond_no.m
+index 09707d9..48121f7 100644
+--- a/num_comp/et_ev_mtx_cond_no.m
++++ b/num_comp/et_ev_mtx_cond_no.m
+@@ -12,7 +12,7 @@ function varargout = et_ev_mtx_cond_no(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = '&Eigenvector Matrix Cond. No.';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -60,7 +60,7 @@ function varargout = et_ev_mtx_cond_no(varargin)
+ 
+ % Check the value we've got
+       if length(var_name)>=1,
+-        if isstr(var_name),
++        if ischar(var_name),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/num_comp/et_henrici_no.m b/num_comp/et_henrici_no.m
+index 49dab50..8101946 100644
+--- a/num_comp/et_henrici_no.m
++++ b/num_comp/et_henrici_no.m
+@@ -12,7 +12,7 @@ function varargout = et_henrici_no(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = '&Departure from Normality';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -57,7 +57,7 @@ function varargout = et_henrici_no(varargin)
+ 
+ % Check the value we've got
+       if length(var_name)>=1,
+-        if isstr(var_name),
++        if ischar(var_name),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/num_comp/et_numerical_abscissa.m b/num_comp/et_numerical_abscissa.m
+index d0544e1..deb66b0 100644
+--- a/num_comp/et_numerical_abscissa.m
++++ b/num_comp/et_numerical_abscissa.m
+@@ -12,7 +12,7 @@ function varargout = et_numerical_abscissa(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = '&Numerical Abscissa';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -72,7 +72,7 @@ function varargout = et_numerical_abscissa(varargin)
+ 
+ % Check the value we've got
+       if length(var_name)>=1,
+-        if isstr(var_name),
++        if ischar(var_name),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/num_comp/et_psa_abscissa.m b/num_comp/et_psa_abscissa.m
+index 9fb3d52..fb4093d 100644
+--- a/num_comp/et_psa_abscissa.m
++++ b/num_comp/et_psa_abscissa.m
+@@ -12,7 +12,7 @@ function varargout = et_psa_abscissa(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = 'Pseudospectral &Abscissa';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -131,7 +131,7 @@ function varargout = et_psa_abscissa(varargin)
+ 
+ % Check the value we've got
+       if length(psa_abs)>=1 & length(global_opts)>=1,
+-        if isstr(psa_abs) & isstr(global_opts),
++        if ischar(psa_abs) & ischar(global_opts),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/num_comp/et_psa_radius.m b/num_comp/et_psa_radius.m
+index 9f231f5..6f23f54 100644
+--- a/num_comp/et_psa_radius.m
++++ b/num_comp/et_psa_radius.m
+@@ -12,7 +12,7 @@ function varargout = et_psa_radius(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = 'Pseudospectral &Radius';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -132,7 +132,7 @@ function varargout = et_psa_radius(varargin)
+ 
+ % Check the value we've got
+       if length(psa_rad)>=1 & length(global_opts)>=1,
+-        if isstr(psa_rad) & isstr(global_opts),
++        if ischar(psa_rad) & ischar(global_opts),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/num_comp/et_spectral_abscissa.m b/num_comp/et_spectral_abscissa.m
+index 7a069e7..4d442b6 100644
+--- a/num_comp/et_spectral_abscissa.m
++++ b/num_comp/et_spectral_abscissa.m
+@@ -12,7 +12,7 @@ function varargout = et_spectral_abscissa(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = '&Spectral Abscissa';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -57,7 +57,7 @@ function varargout = et_spectral_abscissa(varargin)
+ 
+ % Check the value we've got
+       if length(var_name)>=1,
+-        if isstr(var_name),
++        if ischar(var_name),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/num_comp/et_spectral_radius.m b/num_comp/et_spectral_radius.m
+index 5889618..58a6f56 100644
+--- a/num_comp/et_spectral_radius.m
++++ b/num_comp/et_spectral_radius.m
+@@ -12,7 +12,7 @@ function varargout = et_spectral_radius(varargin)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % If the argument is 'name', return the text to go in the menu and return
+-  if isstr(varargin{1}) & strcmp(varargin{1},'name')==1,
++  if ischar(varargin{1}) & strcmp(varargin{1},'name')==1,
+     varargout{1} = 'Spectral Radius';
+     varargout{2} = 'd';
+     varargout{3} = 's';
+@@ -57,7 +57,7 @@ function varargout = et_spectral_radius(varargin)
+ 
+ % Check the value we've got
+       if length(var_name)>=1,
+-        if isstr(var_name),
++        if ischar(var_name),
+           cont = 0;
+         else
+           h = errordlg('Variable name must be a string','Invalid input','modal');
+diff --git a/private/aeigs60.m b/private/aeigs60.m
+index e1c8203..38d1aee 100644
+--- a/private/aeigs60.m
++++ b/private/aeigs60.m
+@@ -166,7 +166,7 @@ if (nargin < (5-Amatrix-Bnotthere))
+     sigma = 0;
+ else
+     eigs_sigma = varargin{5-Amatrix-Bnotthere};
+-    if isstr(eigs_sigma)
++    if ischar(eigs_sigma)
+         % eigs(string) => ARPACK which=string, sigma=0
+         if ~isequal(size(eigs_sigma),[1,2])
+             error(whchstr)
+diff --git a/private/aeigs65.m b/private/aeigs65.m
+index d11f5d7..35f9fbd 100644
+--- a/private/aeigs65.m
++++ b/private/aeigs65.m
+@@ -173,7 +173,7 @@ if (nargin < (5-Amatrix-Bnotthere))
+     sigma = 0;
+ else
+     eigs_sigma = varargin{5-Amatrix-Bnotthere};
+-    if isstr(eigs_sigma)
++    if ischar(eigs_sigma)
+         % eigs(string) => ARPACK which=string, sigma=0
+         if ~isequal(size(eigs_sigma),[1,2])
+             whchstr = [whchstr sprintf(['\nFor real symmetric A, the choices are ''%s'', ''%s'', ''%s'', ''%s'' or ''%s''.'], ...
+diff --git a/private/eigtoolgui.m b/private/eigtoolgui.m
+index 6591864..c6a4711 100644
+--- a/private/eigtoolgui.m
++++ b/private/eigtoolgui.m
+@@ -48,7 +48,6 @@ end;
+ 
+ set(h0,'Units','points');
+ set(h0,'Color',[0.8 0.8 0.8]);
+-set(h0,'DoubleBuffer','on');
+ set(h0,'FileName','');
+ set(h0,'KeyPressFcn','dokeypress(gcbf)');
+ set(h0,'Name','EigTool');
+@@ -73,7 +72,6 @@ set(h0,'ToolBar','none');
+ set(h0,'MenuBar','none');
+ set(h0,'UserData',[]);
+ set(h0,'WindowButtonDownFcn','eigtool_switch_fn(''PsArea'');');
+-set(h0,'DefaultaxesCreateFcn','plotedit(gcbf,''promoteoverlay''); ');
+ 
+ %% Set the colourmap too
+ set_gui_colour_map(h0);
+@@ -1070,15 +1068,12 @@ h1 = axes('Parent',h0, ...
+ 	'CameraUpVector',[0 1 0], ...
+ 	'CameraUpVectorMode','manual', ...
+ 	'Color',[1 1 1], ...
+-	'CreateFcn','plotedit(gcbf,''promoteoverlay''); ', ...
+ 	'HitTest','off', ...
+ 	'NextPlot','replacechildren', ...
+ 	'PlotBoxAspectRatioMode','manual', ...
+ 	'Position',[38 169 285 255], ...
+ 	'Tag','MainAxes', ...
+ 	'Visible','off', ...
+-	'WarpToFill','off', ...
+-	'WarpToFillMode','manual', ...
+ 	'XColor',[0 0 0], ...
+ 	'YColor',[0 0 0], ...
+ 	'ZColor',[0 0 0]);
+@@ -1123,7 +1118,6 @@ h1 = axes('Parent',h0, ...
+ 	'CameraUpVector',[0 1 0], ...
+ 	'CameraUpVectorMode','manual', ...
+ 	'Color',[1 1 1], ...
+-	'CreateFcn','plotedit(gcbf,''promoteoverlay''); ', ...
+ 	'NextPlot','replacechildren', ...
+ 	'Position',[338.8235294117647 160.9411764705882 32.18823529411765 267.6705882352941], ...
+ 	'Tag','MyColourBar', ...
+diff --git a/private/ginput_eigtool.m b/private/ginput_eigtool.m
+index 3fd64d7..bec5209 100644
+--- a/private/ginput_eigtool.m
++++ b/private/ginput_eigtool.m
+@@ -61,7 +61,7 @@ else
+    else
+       how_many = arg1;
+       b = [];
+-      if  isstr(how_many) ...
++      if  ischar(how_many) ...
+             | size(how_many,1) ~= 1 | size(how_many,2) ~= 1 ...
+             | ~(fix(how_many) == how_many) ...
+             | how_many < 0

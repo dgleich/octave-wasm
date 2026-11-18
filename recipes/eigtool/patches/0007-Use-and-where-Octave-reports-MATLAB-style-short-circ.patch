@@ -1,0 +1,332 @@
+From 230fa0ba986105054da043b8c3f44b0227d8e5c0 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 02:20:55 +0000
+Subject: [PATCH 7/9] Use || and && where Octave reports MATLAB-style
+ short-circuiting
+
+In if/while conditions MATLAB lets | and & short-circuit, and EigTool's
+guards (isfield(opts,'x') & opts.x==1) rely on it. Octave does the same
+but warns. Rewrite each condition Octave flagged, with
+recipes/eigtool/short_circuit.py; || and && mean the same in MATLAB for
+the scalar operands these conditions have.
+---
+ eigtool.m                      | 12 ++++++------
+ private/enable_controls.m      |  6 +++---
+ private/fact.m                 |  8 ++++----
+ private/grow_main_axes.m       |  2 +-
+ private/matrix_check.m         |  2 +-
+ private/new_matrix.m           | 10 +++++-----
+ private/psa_computation.m      |  2 +-
+ private/psacore.m              |  4 ++--
+ private/switch_method.m        |  2 +-
+ private/switch_print.m         |  2 +-
+ private/switch_redraw.m        |  8 ++++----
+ private/switch_redrawcontour.m |  4 ++--
+ private/update_messagebar.m    |  2 +-
+ 13 files changed, 32 insertions(+), 32 deletions(-)
+
+diff --git a/eigtool.m b/eigtool.m
+index ed5eae9..f481ab7 100644
+--- a/eigtool.m
++++ b/eigtool.m
+@@ -237,7 +237,7 @@ function varargout = eigtool(varargin)
+   end;
+ 
+ %% If we've got data to contour plot
+-  if exist('x','var') & exist('y','var') & exist('Z','var'),
++  if exist('x','var') && exist('y','var') && exist('Z','var'),
+ %% Check that the dimensions are consistent
+     x = x(:); y = y(:);
+     lx = length(x);
+@@ -319,8 +319,8 @@ function varargout = eigtool(varargin)
+ %% not the GUI, which can go in any number
+   if isfield(opts,'print_plot'),
+     if  opts.print_plot == 1 ,
+-      if exist('fig','var') & isnumeric(fig) & length(fig)==1 & ...
+-                fig>=1 & fig==floor(fig) & isreal(fig),
++      if exist('fig','var') && isnumeric(fig) && length(fig)==1 && ...
++                fig>=1 && fig==floor(fig) && isreal(fig),
+         fig = figure(fig);
+       else
+         fig = figure;
+@@ -419,7 +419,7 @@ if nargin==0,
+ else
+ 
+ %% Error if no output arguments and no graphics
+-  if isfield(opts,'no_graphics') & opts.no_graphics==1 & nargout==0,
++  if isfield(opts,'no_graphics') && opts.no_graphics==1 && nargout==0,
+     h = errordlg('You have requested no graphics and no output arguments!', ...
+              'Invalid input arguments...','modal');
+     waitfor(h);
+@@ -435,7 +435,7 @@ else
+ 
+ %% If the user has requested that the output be assigned into the base
+ %% workspace
+-  if isfield(opts,'assign_output') & opts.assign_output==1,
++  if isfield(opts,'assign_output') && opts.assign_output==1,
+     ps_data=get(fig,'userdata');
+     assignin('base','psa_output_x',ps_data.zoom_list{ps_data.zoom_pos}.x);
+     assignin('base','psa_output_y',ps_data.zoom_list{ps_data.zoom_pos}.y);
+@@ -443,7 +443,7 @@ else
+   end;
+ 
+ %% If no graphics, close the GUI
+-  if isfield(opts,'no_graphics') & opts.no_graphics == 1,
++  if isfield(opts,'no_graphics') && opts.no_graphics == 1,
+     close(fig);
+ 
+ %% If print_plot is set, close the GUI and leave just the printable plot
+diff --git a/private/enable_controls.m b/private/enable_controls.m
+index 8570065..271f549 100644
+--- a/private/enable_controls.m
++++ b/private/enable_controls.m
+@@ -101,7 +101,7 @@ else
+ 
+ % OK to have this enabled during ARPACK computation - used to plot
+ % Ritz vectors
+-  if enable_ewcond | strcmp(ps_data.comp,'ARPACK')==1,
++  if enable_ewcond || strcmp(ps_data.comp,'ARPACK')==1,
+     the_handle = findobj(fig,'Tag','EwCond');
+     set(the_handle,'Enable','on');
+   end;
+@@ -248,8 +248,8 @@ function set_numbersmenu_itms(fig,ps_data)
+ % Enable each menu item accordingly
+     for i=1:length(itms),
+       routine_data = get(itms(i),'userdata');
+-      if (routine_data.mtx_type=='b' | routine_data.mtx_type==type) ...
+-       & (routine_data.mtx_shape=='b' | routine_data.mtx_shape==shape),
++      if (routine_data.mtx_type=='b' || routine_data.mtx_type==type) ...
++       && (routine_data.mtx_shape=='b' || routine_data.mtx_shape==shape),
+          set(itms(i),'Enable','on');
+       else
+          set(itms(i),'Enable','off');
+diff --git a/private/fact.m b/private/fact.m
+index 78c7f41..8105100 100644
+--- a/private/fact.m
++++ b/private/fact.m
+@@ -36,7 +36,7 @@ else
+   maxn=200;
+ 
+ %% Don't use waitbar if n is small - too fast!
+-  if n>maxn & no_waitbar~=1, hbar = waitbar(0, 'Computing Schur Factorisation...'); end;
++  if n>maxn && no_waitbar~=1, hbar = waitbar(0, 'Computing Schur Factorisation...'); end;
+ 
+ %% Make sure the screen is up to date before we start this
+   drawnow;
+@@ -46,10 +46,10 @@ else
+ 
+ %% If we're using waitbar
+ %% schur is about 70% of time, rsf2csf the rest
+-  if n>maxn & no_waitbar~=1, waitbar(0.7,hbar); end;
++  if n>maxn && no_waitbar~=1, waitbar(0.7,hbar); end;
+ 
+ %% Last bit of waitbar
+-  if n>maxn & no_waitbar~=1, waitbar(0.95,hbar); end;
++  if n>maxn && no_waitbar~=1, waitbar(0.95,hbar); end;
+ 
+ %% Make sure matrix is really triangular
+   T = triu(T);
+@@ -58,6 +58,6 @@ else
+   eigA = diag(T);
+ 
+ %% Close the waitbar if necessary
+-  if n>maxn & no_waitbar~=1, close(hbar); end;
++  if n>maxn && no_waitbar~=1, close(hbar); end;
+ 
+ end;
+diff --git a/private/grow_main_axes.m b/private/grow_main_axes.m
+index 22ec7f3..ced6d7c 100644
+--- a/private/grow_main_axes.m
++++ b/private/grow_main_axes.m
+@@ -19,7 +19,7 @@ cb_h = findobj(fig,'Tag','MyColourBar');
+ cb_children = get(cb_h,'children');
+ 
+ % If we're growing the main axes and not already grown
+-if grow==1 & (strcmp(get(cb_h,'visible'),'on') | strcmp(get(ma_h,'visible'),'off')) ,
++if grow==1 && (strcmp(get(cb_h,'visible'),'on') || strcmp(get(ma_h,'visible'),'off')) ,
+ 
+ % Get the colour bar position and make it invisible
+   cb_pos = get(cb_h,'Position');
+diff --git a/private/matrix_check.m b/private/matrix_check.m
+index 7db594f..6f76a6a 100644
+--- a/private/matrix_check.m
++++ b/private/matrix_check.m
+@@ -24,7 +24,7 @@ function [A,ierr,isHessenberg] = matrix_check(A,opts)
+   [m,n] = size(A);
+ 
+ %% Matrix must be 2x2 or larger
+-  if m==1 & n==1,
++  if m==1 && n==1,
+       h = errordlg('Sorry, EigTool only works for 2x2 and larger matrices.', 'Error...','modal');      
+       waitfor(h);
+       ierr = 1;
+diff --git a/private/new_matrix.m b/private/new_matrix.m
+index 2b51060..fa8c66d 100644
+--- a/private/new_matrix.m
++++ b/private/new_matrix.m
+@@ -256,7 +256,7 @@ if strcmp(direct,'auto'),
+   if strcmp(button,'Sparse Direct')  % mpe
+      ps_data.sparse_direct = 1;      % mpe
+   end                                % mpe
+-  if strcmp(button,'Direct') | strcmp(button,'Sparse Direct') 
++  if strcmp(button,'Direct') || strcmp(button,'Sparse Direct') 
+      direct_method = 1;
+   elseif strcmp(button,'Convert to Full') 
+      direct_method = 1;
+@@ -354,7 +354,7 @@ end;
+ %% computations.
+ %% This code allows the possibility that ps_data.unitary_mtx == 1 or a
+ %% matrix which is of a compatible dimension
+-    if size(ps_data.unitary_mtx,2)~=m & size(ps_data.unitary_mtx,2)~=1,
++    if size(ps_data.unitary_mtx,2)~=m && size(ps_data.unitary_mtx,2)~=1,
+       ps_data.unitary_mtx = 1;
+     end;
+   end;
+@@ -406,8 +406,8 @@ end;
+     grow_main_axes(fig,1-colourbar);
+ 
+ %% Ask for axes if the matrix is rectangular or sparse and no axis limits input
+-    if ((m~=n & ~isfield(opts,'ax')) ...
+-      | (issparse(A) & ~isfield(opts,'ax'))) & isempty(ews),
++    if ((m~=n && ~isfield(opts,'ax')) ...
++      || (issparse(A) && ~isfield(opts,'ax'))) && isempty(ews),
+       mouse_fn = get(fig,'WindowButtonDownFcn');
+       set(fig,'WindowButtonDownFcn','');
+       set(fig,'CurrentAxes',cax);
+@@ -443,7 +443,7 @@ end;
+       ps_data = switch_redraw(fig,cax,this_ver,ps_data);
+     end
+ %% Compute the field of values if necessary
+-    if fov==1 & m==n & ~issparse(A),
++    if fov==1 && m==n && ~issparse(A),
+       set(findobj(fig,'Tag','FieldOfVals'),'value',1); % Set the state
+       ps_data = switch_fieldofvals(fig,cax,this_ver,ps_data);
+     else
+diff --git a/private/psa_computation.m b/private/psa_computation.m
+index 991ed26..b488c3a 100644
+--- a/private/psa_computation.m
++++ b/private/psa_computation.m
+@@ -67,7 +67,7 @@ this_ver = et_matlab_version;
+ %% Check size of input matrix
+ [m,n] = size(T);
+ [ms,ns] = size(S);
+-if (ms~=1 | ns~=1) & (m~=ms | n~=ns), error('Matrix dimensions must match.'); end;
++if (ms~=1 || ns~=1) && (m~=ms || n~=ns), error('Matrix dimensions must match.'); end;
+ 
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ %% Extract the data from the options sturcture
+diff --git a/private/psacore.m b/private/psacore.m
+index f7caafd..eaa0fdf 100644
+--- a/private/psacore.m
++++ b/private/psacore.m
+@@ -38,7 +38,7 @@ ly = length(y);
+ [m,n] = size(T);
+ [ms,ns] = size(S);
+ if m<n, error('Matrix must be mxn with m>=n'); end;
+-if (ms~=1 | ns~=1) & (ms~=m) & (ns~=n), error('Matrix dimensions for S & T do not match'); end;
++if (ms~=1 || ns~=1) && (ms~=m) && (ns~=n), error('Matrix dimensions for S & T do not match'); end;
+ use_eye = 0;
+ if (ms==1) & (ns==1), use_eye = 1; end;
+ 
+@@ -144,7 +144,7 @@ else
+            warning('sigmin set to smallest value possible.');
+            sig=1e308; break;
+          end;
+-         if (abs(sigold/sig-1)<tol|beta==0), break; end;
++         if (abs(sigold/sig-1)<tol||beta==0), break; end;
+          sigold = sig;
+        end;
+        Z(j,k) = 1/sqrt(sig);
+diff --git a/private/switch_method.m b/private/switch_method.m
+index 42dc90f..db8c223 100644
+--- a/private/switch_method.m
++++ b/private/switch_method.m
+@@ -43,7 +43,7 @@ function ps_data = switch_method(fig,cax,this_ver,ps_data,btn,set_only)
+        if ss(1)==ss(2), ps_data.isHessenberg = 0; end;
+ 
+ % Only enable this if the pseudospectra have actually been computed % mpe (and have Schur factorization)
+-       if isfield(ps_data.zoom_list{ps_data.zoom_pos},'computed')&isfield(ps_data,'schur_matrix'), %mpe
++       if isfield(ps_data.zoom_list{ps_data.zoom_pos},'computed')&&isfield(ps_data,'schur_matrix'), %mpe
+          set(fov_hdl,'Enable','on');
+        end;
+        
+diff --git a/private/switch_print.m b/private/switch_print.m
+index 5c89a2a..37c56e7 100644
+--- a/private/switch_print.m
++++ b/private/switch_print.m
+@@ -60,7 +60,7 @@ function switch_print(fig,ps_data)
+     end;
+ 
+ %% Set the fov variable if we want to plot the field of values
+-    if isfield(ps_data,'show_fov') & ...
++    if isfield(ps_data,'show_fov') && ...
+       ps_data.show_fov,
+         fov =  ps_data.fov;    
+     else
+diff --git a/private/switch_redraw.m b/private/switch_redraw.m
+index 02e8cd0..2480925 100644
+--- a/private/switch_redraw.m
++++ b/private/switch_redraw.m
+@@ -17,7 +17,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+   disable_controls(fig);
+ 
+ %% If we're using direct methods or already have a valid computed projection
+-  if get(findobj(fig,'Tag','Direct'),'Value')==1 | (isfield(ps_data,'proj_valid') & ps_data.proj_valid),
++  if get(findobj(fig,'Tag','Direct'),'Value')==1 || (isfield(ps_data,'proj_valid') && ps_data.proj_valid),
+ 
+     ps_data = update_messagebar(fig,ps_data,38);
+ 
+@@ -28,8 +28,8 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+                                                                                          % mpe 
+    [n m] = size(ps_data.matrix);                                                         % mpe
+    plot_eigs = 0;                                                                        % mpe
+-   if (n==m)&(get(findobj(fig,'Tag','Direct'),'Value')==1)& ...                          % mpe
+-         (~isfield(ps_data,'schur_matrix'))&(~isfield(ps_data,'sparse_direct'))          % mpe
++   if (n==m)&&(get(findobj(fig,'Tag','Direct'),'Value')==1)&& ...                          % mpe
++         (~isfield(ps_data,'schur_matrix'))&&(~isfield(ps_data,'sparse_direct'))          % mpe
+ % Determine if sparse-direct or perform perform a Schur factorization                    % mpe
+       button = 'Convert to Full';                                                        % mpe
+       if issparse(ps_data.matrix)&(n>1600)                                               % mpe
+@@ -66,7 +66,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+    end                                                                                   % mpe
+  
+ %% If there is nothing in the plot already (or there is the welcome text)
+-    if isempty(get(cax,'children')) | ~isempty(findobj(fig,'Tag','ETwelcome')) | plot_eigs,
++    if isempty(get(cax,'children')) || ~isempty(findobj(fig,'Tag','ETwelcome')) || plot_eigs,
+ %% Plot the eigenvalues. They are plotted to give the user something to look
+ %% at while the PS is being computed.
+       mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
+diff --git a/private/switch_redrawcontour.m b/private/switch_redrawcontour.m
+index 118d9d5..c11d09e 100644
+--- a/private/switch_redrawcontour.m
++++ b/private/switch_redrawcontour.m
+@@ -20,7 +20,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+     mnu_itm_h = findobj(fig,'Tag','DisplayUnitC');
+     cur_state_unitc = get(mnu_itm_h,'checked');
+ 
+-    if strcmp(cur_state_ews,'off') & strcmp(cur_state_psa,'off'),
++    if strcmp(cur_state_ews,'off') && strcmp(cur_state_psa,'off'),
+ % To ensure psa removed if neither psa nor ews shown
+       cla(cax);
+     else
+@@ -157,7 +157,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+       set(cax,'NextPlot', 'add');
+ 
+ %% Plot the field of values, if the data is there
+-      if isfield(ps_data,'show_fov') & ...
++      if isfield(ps_data,'show_fov') && ...
+          ps_data.show_fov,
+            z =  ps_data.fov;      
+            plot(real(z),imag(z),'k--','Parent',cax);
+diff --git a/private/update_messagebar.m b/private/update_messagebar.m
+index ba9b42c..a813fa4 100644
+--- a/private/update_messagebar.m
++++ b/private/update_messagebar.m
+@@ -36,6 +36,6 @@ function ps_data = update_messagebar(fig,ps_data,new_message,no_drawnow)
+     set(text_handle,'String', msgs{ps_data.current_message});
+ 
+ % Make sure it's displayed, if requested
+-    if nargin<4 | no_drawnow==0,
++    if nargin<4 || no_drawnow==0,
+       drawnow;
+     end;

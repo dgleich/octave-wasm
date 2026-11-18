@@ -151,3 +151,15 @@ Fresh clone of f46a427 into gitignore/repro, then `scripts/build_all.sh` with no
 Browser checks on gitignore/repro/site/dist: sparse_plot_checks.m has no FAILED lines (deck check ok, ulps 0 0 / 1 0); all 28 emt_probe lines ok; figure_checks.m four figures; embed page first result 4.1 s; cold load 125.4 MB transferred, first result 4.1 s.
 
 The rebuilt liboctave.so and liboctinterp.so are not byte-identical to the ones from /work (1.4-1.8 KB larger). They embed the absolute build directory (rattler-build_octave_<timestamp> under the longer gitignore/repro prefix), which shifts every later offset. So the build is reproducible in function and test results, not bit-for-bit.
+
+## 2026-11-18 EigTool port, first pass (native Octave)
+
+The Pseudospectra Gateway gallery (Embree and Trefethen) is still online at https://www.cs.ox.ac.uk/pseudospectra/; its "gallery" is the eight thumbnail examples on the home page, each an EigTool script. EigTool itself is https://github.com/eigtool/eigtool (2.4.1, commit 70c8a3c, 2015, pure M-files). The repository has no license file and the headers say "All rights reserved", so the port is kept as patches against the pinned commit (recipes/eigtool/patches), not vendored. Whether it can go on a public site is for David to decide.
+
+At first I started writing my own psa.m instead; David redirected: port EigTool itself. Those files were deleted uncommitted.
+
+Even print_plot mode builds EigTool's whole GUI invisibly, so the GUI code has to run. Patches so far: version checks without ver('matlab'); MATLAB 5 properties (DoubleBuffer, WarpToFill, plotedit CreateFcn) dropped; 'frame' uicontrols drawn as blank text boxes; demi -> bold; numeric uicontrol String converted; 'pos' -> 'Position'; tight_axis_box computed from the data aspect ratio (CurrentPoint is read-only in Octave); || and && where Octave flags MATLAB-style short-circuiting (rewritten by recipes/eigtool/short_circuit.py, only the flagged statements); psacore skips inverse Lanczos when rcond of the shifted triangle < eps (Octave warned on every solve there); gallery(3)/(5) written out; Boeing MAT-file loaded by path.
+
+Found on the way: Octave's linsolve with UT and TRANSA returns wrong answers (it tags A upper, then solves with A', still tagged upper). Same code in 10.3. Worth reporting upstream.
+
+Result: all 23 dense demos run natively in Octave 7.3 (gnuplot), pictures in gitignore/psgallery/native/eigtool_demos_native.png. Every run costs about 13 s even for n = 3: 243 findobj calls over the hidden GUI take 5.7 s. Sparse demos (ARPACK path through MATLAB's private arpackc MEX) not attempted yet. Browser still needs: packaging, and contour (hggroup of patches) in the Plotly toolkit, which currently draws nothing for contour.
