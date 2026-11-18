@@ -1,0 +1,58 @@
+From 2347de1436c7d4fa4173c4d4a42ef163b6df675f Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 11:25:06 +0000
+Subject: [PATCH] Redraw figures that the plotly renderer has already drawn
+
+The jupyterlab-plotly renderer draws a figure once and ignores later
+models for the same output, and JupyterLab reuses the renderer while the
+output keeps the plotly mime type, so update_display_data never showed a
+redraw. Switch the display to text first so that JupyterLab creates a new
+renderer for the updated figure.
+---
+ include/xeus-octave/tk_plotly.hpp |  2 ++
+ src/tk_plotly.cpp                 | 16 +++++++++++++++-
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/include/xeus-octave/tk_plotly.hpp b/include/xeus-octave/tk_plotly.hpp
+index cd4b449..f16d115 100644
+--- a/include/xeus-octave/tk_plotly.hpp
++++ b/include/xeus-octave/tk_plotly.hpp
+@@ -161,6 +161,8 @@ private:
+   // Display ids of the figures shown so far. Invisible figures are not
+   // displayed until they first become visible.
+   mutable std::set<std::string> m_shown;
++  // Figures whose display already holds a drawn plotly figure
++  mutable std::set<std::string> m_drawn;
+ };
+ 
+ void register_all(octave::interpreter& interpreter);
+diff --git a/src/tk_plotly.cpp b/src/tk_plotly.cpp
+index a3fdba7..d444d42 100644
+--- a/src/tk_plotly.cpp
++++ b/src/tk_plotly.cpp
+@@ -643,7 +643,21 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+         }
+       }
+ 
+-    // Show the newly created plot
++    // Show the newly created plot.
++    //
++    // The jupyterlab-plotly renderer draws a figure once and ignores any later
++    // model for the same output (its renderModel returns early when a graph
++    // exists), and JupyterLab reuses the renderer as long as the output keeps
++    // the plotly mime type. So a redraw (hold on, a second plot, a figure
++    // finished after it was first shown) would never appear. Switching the
++    // display to plain text first makes JupyterLab replace the renderer, and
++    // the new renderer draws the updated figure.
++    if (m_drawn.count(id) > 0)
++      xeus::get_interpreter().update_display_data(
++        nl::json{{"text/plain", ""}}, nl::json(nl::json::value_t::object), {{"display_id", id}}
++      );
++    m_drawn.insert(id);
++
+     nl::json data = nl::json::object();
+     data["application/vnd.plotly.v1+json"] = std::move(plot);
+ 
+-- 
+2.39.5
+
