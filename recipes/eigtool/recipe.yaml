@@ -1,0 +1,37 @@
+context:
+  name: eigtool
+  version: 2.4.1
+  commit: 70c8a3c198caefc6b4b630d8969c6045e8ca00c9
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  # EigTool 2.4.1 as last pushed to https://github.com/eigtool/eigtool (2015).
+  url: https://github.com/eigtool/eigtool/archive/${{ commit }}.tar.gz
+  sha256: 2cbdade32e0e9201a0a2d066560ec03840f4a3754dfc2cef9ca8551467d2eda8
+  patches:
+  # GNU Octave port; see BUILD.md. Generated from a git branch with format-patch.
+  - patches/0001-Run-version-checks-without-ver-matlab-in-GNU-Octave.patch
+  - patches/0002-Drop-MATLAB-5-graphics-properties-that-Octave-lacks.patch
+  - patches/0003-Draw-GUI-frames-as-blank-text-boxes-and-use-bold-for.patch
+  - patches/0004-Pass-uicontrol-strings-as-text-and-spell-out-radiobu.patch
+  - patches/0005-Spell-out-the-Position-property.patch
+  - patches/0006-Compute-the-tight-axes-box-from-the-data-aspect-rati.patch
+  - patches/0007-Use-and-where-Octave-reports-MATLAB-style-short-circ.patch
+  - patches/0008-Skip-inverse-Lanczos-where-the-shifted-matrix-is-num.patch
+  - patches/0009-Write-out-gallery-3-and-gallery-5-load-the-Boeing-da.patch
+
+build:
+  number: 0
+  noarch: generic
+  script: build.sh
+
+about:
+  homepage: https://github.com/eigtool/eigtool
+  summary: EigTool, pseudospectra and eigenvalues of dense and sparse matrices, ported to GNU Octave
+  # The repository has no license file; the sources say "Copyright (c)
+  # 2002-2014, The Chancellor, Masters and Scholars of the University of
+  # Oxford, and the EigTool Developers. All rights reserved."
+  license: LicenseRef-EigTool-unlicensed

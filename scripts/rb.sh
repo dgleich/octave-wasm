@@ -11,6 +11,12 @@ RB="$G/ef-recipes/.pixi/envs/rattler-build-env/bin/rattler-build"
 recipe="$(cd "$1" && pwd)"; shift
 OUT="$(mkdir -p "${RB_OUTPUT:-$G/output}" && cd "${RB_OUTPUT:-$G/output}" && pwd)"
 mkdir -p "$G/logs"
+# A rebuilt package keeps its file name, and when the old file is still there
+# rattler-build indexes it with the old size and hash, which micromamba then
+# rejects. Remove this recipe's previous packages and the indexes first; the
+# build regenerates the indexes from the files.
+name=$(grep -m1 -E '^\s+name:' "$recipe/recipe.yaml" | awk '{print $2}')
+rm -f "$OUT"/*/"$name"-[0-9]*.tar.bz2 "$OUT"/*/repodata.json
 cd "$G/ef-recipes"
 exec "$RB" build \
     --package-format tar-bz2 \

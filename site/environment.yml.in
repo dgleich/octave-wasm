@@ -1,6 +1,6 @@
 # Kernel environment for the JupyterLite site. @LOCAL_CHANNEL@ is the local
 # rattler-build output (gitignore/output) holding our suitesparse, octave
-# (build 100) and xeus-octave (build 100) packages; scripts/build_site.sh
+# (build 100), xeus-octave (build 100) and eigtool packages; scripts/build_site.sh
 # substitutes it.
 name: xeus-octave
 channels:
@@ -10,3 +10,4 @@ channels:
 dependencies:
   - xeus-octave ==0.7.0 *_100
   - octave ==10.3.0 *_100
+  - eigtool ==2.4.1
