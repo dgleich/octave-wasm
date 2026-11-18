@@ -1,0 +1,2232 @@
+From b4a4203244eb0081ca22df6739a2f7cd4445f0fb Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 05:13:51 +0000
+Subject: [PATCH 13/13] Look up GUI objects by Tag without reading all their
+ properties
+
+findobj(h,'Tag',t) reads every property of every object below h (__get__),
+and EigTool makes about 240 such calls over its 230-object window: most
+of its running time in GNU Octave (6 of 13 s natively, 32 of 38 s in the
+browser). The private et_findtag does the same search, through Children in
+findobj's order and comparing Tag ignoring case, with one vectorised get of
+the tags. Checked natively against findobj for all 217 tags of the window:
+identical results, 5.8 ms instead of 49.5 ms per call. The findobj calls
+inside callback strings stay, as they run where private functions are not
+visible.
+---
+ eigtool.m                            |  4 +-
+ eigtool_switch_fn.m                  |  2 +-
+ et_call_num_comp.m                   |  4 +-
+ private/add_mycolourbar.m            |  4 +-
+ private/arpackgui_update.m           | 18 +++---
+ private/create_3d_plot.m             |  2 +-
+ private/disable_controls.m           | 68 ++++++++++----------
+ private/draw_trans_lb.m              |  8 +--
+ private/draw_trans_lb_old.m          |  8 +--
+ private/enable_controls.m            | 92 ++++++++++++++--------------
+ private/enable_edit_axes.m           | 12 ++--
+ private/et_findtag.m                 | 22 +++++++
+ private/find_trans_figure.m          |  4 +-
+ private/grow_main_axes.m             |  6 +-
+ private/move_dimension_str.m         |  4 +-
+ private/mycolourbar.m                |  2 +-
+ private/new_matrix.m                 | 52 ++++++++--------
+ private/psa_computation.m            |  8 +--
+ private/set_edit_text.m              | 18 +++---
+ private/shrink_gui.m                 |  2 +-
+ private/switch_arpack_auto_ax.m      |  2 +-
+ private/switch_colour.m              |  2 +-
+ private/switch_createcode.m          | 26 ++++----
+ private/switch_demo.m                |  2 +-
+ private/switch_display_colourbar.m   |  2 +-
+ private/switch_display_ews.m         |  2 +-
+ private/switch_display_imaga.m       |  2 +-
+ private/switch_display_psa.m         |  2 +-
+ private/switch_display_unitc.m       |  2 +-
+ private/switch_displaypoints.m       |  4 +-
+ private/switch_editxmax.m            |  2 +-
+ private/switch_editxmin.m            |  2 +-
+ private/switch_editymax.m            |  2 +-
+ private/switch_editymin.m            |  2 +-
+ private/switch_fieldofvals.m         |  4 +-
+ private/switch_finergrid.m           |  2 +-
+ private/switch_fovnpts.m             |  2 +-
+ private/switch_largermatrix.m        |  2 +-
+ private/switch_method.m              | 18 +++---
+ private/switch_mtxexps.m             |  2 +-
+ private/switch_mtxpowers.m           |  4 +-
+ private/switch_pause.m               |  2 +-
+ private/switch_print.m               | 22 +++----
+ private/switch_print3d.m             |  2 +-
+ private/switch_printonly.m           | 20 +++---
+ private/switch_progallshifts.m       |  2 +-
+ private/switch_progpsa.m             |  2 +-
+ private/switch_progrvals.m           |  2 +-
+ private/switch_psarea.m              | 10 +--
+ private/switch_pseudomode.m          |  6 +-
+ private/switch_redraw.m              | 30 ++++-----
+ private/switch_redrawcontour.m       | 16 ++---
+ private/switch_rvecresid.m           |  8 +--
+ private/switch_scaleequal.m          |  2 +-
+ private/switch_showdimension.m       |  4 +-
+ private/switch_showgrid.m            |  4 +-
+ private/switch_thicklines.m          |  2 +-
+ private/switch_transientbestlb.m     |  8 +--
+ private/switch_transientbestlb_old.m |  8 +--
+ private/switch_transientlb.m         |  8 +--
+ private/switch_which.m               |  4 +-
+ private/toggle_go_btn.m              |  4 +-
+ private/toggle_mode_btn.m            |  4 +-
+ private/toggle_pause_btn.m           |  4 +-
+ private/update_messagebar.m          |  4 +-
+ resize_et_colourbar.m                |  2 +-
+ 66 files changed, 315 insertions(+), 293 deletions(-)
+ create mode 100644 private/et_findtag.m
+
+diff --git a/eigtool.m b/eigtool.m
+index 5b91a7e..59053dd 100644
+--- a/eigtool.m
++++ b/eigtool.m
+@@ -353,7 +353,7 @@ function varargout = eigtool(varargin)
+ % looks like it belongs to the GUI
+       fig = figure(fig);
+       if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+-      if ~strcmp('EigTOOL',get(fig,'Tag')) | isempty(findobj(fig,'Tag','MainAxes')),
++      if ~strcmp('EigTOOL',get(fig,'Tag')) | isempty(et_findtag(fig,'MainAxes')),
+         clf;
+         fig = eigtoolgui(1,-fig);
+         if ~et_verLessThan('8.4'), fig = fig.Number; end        % me
+@@ -383,7 +383,7 @@ function varargout = eigtool(varargin)
+   end;
+ 
+ %% Get a handle to the main axes
+-  cax = findobj(fig,'Tag','MainAxes');
++  cax = et_findtag(fig,'MainAxes');
+ 
+ %% Make sure the filename is blanked out to ensure that the GUI
+ %% doesn't get overwritten if the user choses save from the file menu
+diff --git a/eigtool_switch_fn.m b/eigtool_switch_fn.m
+index 25e462b..7b2ad18 100644
+--- a/eigtool_switch_fn.m
++++ b/eigtool_switch_fn.m
+@@ -89,7 +89,7 @@ ps_data=get(fig,'UserData');
+ this_ver = et_matlab_version;
+ 
+ %% Get a handle to the Main Axes and make them the default.
+-cax = findobj(fig,'Tag','MainAxes');
++cax = et_findtag(fig,'MainAxes');
+ set(fig,'CurrentAxes',cax);
+ 
+ %% If the string is to a demo, split it up
+diff --git a/et_call_num_comp.m b/et_call_num_comp.m
+index 13b46a8..9195edc 100644
+--- a/et_call_num_comp.m
++++ b/et_call_num_comp.m
+@@ -18,7 +18,7 @@ function et_call_num_comp(routine,fig)
+ % Get (and set up) some initial bits of data
+ ps_data = get(fig,'UserData');
+ this_ver = et_matlab_version;
+-cax = findobj(fig,'Tag','MainAxes');
++cax = et_findtag(fig,'MainAxes');
+ 
+ % If the menu item is checked, all we want to do is remove the markers
+ % from the pseudospectra plot
+@@ -67,7 +67,7 @@ try
+       end;
+ 
+ % Are we currently displaying markers?
+-      mnu_itm_h = findobj(fig,'Tag','DisplayPoints');
++      mnu_itm_h = et_findtag(fig,'DisplayPoints');
+       marker_state = get(mnu_itm_h,'checked');
+ 
+ % Set up additional data for those markers just returned
+diff --git a/private/add_mycolourbar.m b/private/add_mycolourbar.m
+index ee74db5..f4a8920 100644
+--- a/private/add_mycolourbar.m
++++ b/private/add_mycolourbar.m
+@@ -28,7 +28,7 @@ set(fig,'units','normalized')
+ 
+ % Remove the colourbar if requested
+ if strcmp(con,'off'),
+-  cb_axes = findobj(fig,'Tag','MyColourBar');
++  cb_axes = et_findtag(fig,'MyColourBar');
+   if ~isempty(cb_axes),
+     delete(cb_axes);
+     if main_axes~=cb_axes,
+@@ -45,7 +45,7 @@ if strcmp(con,'off'),
+ end;
+ 
+ % Add a colourbar if there isn't one there already
+-if isempty(findobj(fig,'Tag','MyColourBar')),
++if isempty(et_findtag(fig,'MyColourBar')),
+ 
+ % Setup the minimum size for the main axes
+   tight_axis_box(fig,main_axes);
+diff --git a/private/arpackgui_update.m b/private/arpackgui_update.m
+index 21bce6d..1067808 100644
+--- a/private/arpackgui_update.m
++++ b/private/arpackgui_update.m
+@@ -81,13 +81,13 @@
+ %    proj_data.H = H(1:k+1,1:k);
+ %    proj_data.V = thev(:,1:k);
+ 
+-    set(findobj(fig,'Tag','EwCond'),'userdata',proj_data);
++    set(et_findtag(fig,'EwCond'),'userdata',proj_data);
+ 
+ % Allow user to select a ritz value to compute residual of
+ % THIS FEATURE IS NOT YET WORKING
+ %    toggle_mode_btn(fig,'RVec','on');
+ 
+-    hdl = findobj(fig,'Tag','Pause');
++    hdl = et_findtag(fig,'Pause');
+     waitfor(hdl,'Callback');
+ 
+ %    toggle_mode_btn(fig,'RVec','off');
+@@ -98,7 +98,7 @@
+ % ROUTINE
+   ps_data = get(fig,'userdata');
+ 
+-  cax = findobj(fig,'Tag','MainAxes');
++  cax = et_findtag(fig,'MainAxes');
+   set(fig,'CurrentAxes',cax);
+ 
+   set(cax,'nextplot','replacechildren');
+@@ -109,7 +109,7 @@
+     return;
+   end;
+ 
+-  mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++  mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+   cur_state = get(mnu_itm_h,'checked');
+ 
+ % If using auto axes, work out what they are
+@@ -152,9 +152,9 @@
+ 
+ 
+ % Leave if we're not monitoring anything
+-  mnu_itm_h = findobj(fig,'Tag','ProgRVals');
+-  mnu_itm_h2 = findobj(fig,'Tag','ProgAllShifts');
+-  mnu_itm_h3 = findobj(fig,'Tag','ProgPSA');
++  mnu_itm_h = et_findtag(fig,'ProgRVals');
++  mnu_itm_h2 = et_findtag(fig,'ProgAllShifts');
++  mnu_itm_h3 = et_findtag(fig,'ProgPSA');
+   cur_state = get(mnu_itm_h,'checked');
+   cur_state2 = get(mnu_itm_h2,'checked');
+   cur_state3 = get(mnu_itm_h3,'checked');
+@@ -178,7 +178,7 @@
+     set(cax,'clim',[levels(1)-1e-14 levels(end)]);
+     grow_main_axes(fig,0);
+     
+-    mnu_itm_h = findobj(fig,'Tag','Colour');
++    mnu_itm_h = et_findtag(fig,'Colour');
+     cur_state = get(mnu_itm_h,'checked');
+     set(0,'currentfigure',fig);
+     if strcmp(cur_state,'on'),
+@@ -194,7 +194,7 @@
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% mpe new
+         this_ver = et_matlab_version;                       % mpe new, from new_matrix.m
+         if (this_ver>=7)                                               % mpe new
+-           mnu_itm_thick = findobj(fig,'Tag','ThickLines');            % mpe new   
++           mnu_itm_thick = et_findtag(fig,'ThickLines');            % mpe new   
+            cur_state_thicklines = get(mnu_itm_thick,'checked');        % mpe new
+            if strcmp(cur_state_thicklines,'on')                        % mpe new
+               set(con_hdl,'linewidth',2);                              % mpe new
+diff --git a/private/create_3d_plot.m b/private/create_3d_plot.m
+index 7aaa5b5..cb7d7b8 100644
+--- a/private/create_3d_plot.m
++++ b/private/create_3d_plot.m
+@@ -60,7 +60,7 @@ function create_3d_plot(fig)
+     hold on;
+     ax = axis(cax);
+     max_ht = max(max(-log10(Z)));
+-    mnu_itm_h = findobj(fig,'Tag','DispEws');
++    mnu_itm_h = et_findtag(fig,'DispEws');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       for k=1:length(ews),
+diff --git a/private/disable_controls.m b/private/disable_controls.m
+index 6e18ba7..bf035c2 100644
+--- a/private/disable_controls.m
++++ b/private/disable_controls.m
+@@ -12,88 +12,88 @@ function disable_controls(fig)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ %% Disable all the edit text boxes
+-  the_handle = findobj(fig,'Tag','xmin');
++  the_handle = et_findtag(fig,'xmin');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','xmax');
++  the_handle = et_findtag(fig,'xmax');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','ymin');
++  the_handle = et_findtag(fig,'ymin');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','ymax');
++  the_handle = et_findtag(fig,'ymax');
+   set(the_handle,'Enable','off');
+ 
+-  the_handle = findobj(fig,'Tag','firstlev');
++  the_handle = et_findtag(fig,'firstlev');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','lastlev');
++  the_handle = et_findtag(fig,'lastlev');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','nolev');
++  the_handle = et_findtag(fig,'nolev');
+   set(the_handle,'Enable','off');
+ 
+-  the_handle = findobj(fig,'Tag','meshsize');
++  the_handle = et_findtag(fig,'meshsize');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','safety');
++  the_handle = et_findtag(fig,'safety');
+   set(the_handle,'Enable','off');
+ 
+ %% Disable the buttons
+-  the_handle = findobj(fig,'Tag','EwCond');
++  the_handle = et_findtag(fig,'EwCond');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','OrigPlot');
++  the_handle = et_findtag(fig,'OrigPlot');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Print');
++  the_handle = et_findtag(fig,'Print');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Import');
++  the_handle = et_findtag(fig,'Import');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','FieldOfVals');
++  the_handle = et_findtag(fig,'FieldOfVals');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','PseudoMode');
++  the_handle = et_findtag(fig,'PseudoMode');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Plot3D');
++  the_handle = et_findtag(fig,'Plot3D');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Quit');
++  the_handle = et_findtag(fig,'Quit');
+   set(the_handle,'Enable','off');
+ 
+ %% Disable the checkboxes
+-  the_handle = findobj(fig,'Tag','ARPACK_k');
++  the_handle = et_findtag(fig,'ARPACK_k');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Which');
++  the_handle = et_findtag(fig,'Which');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Direct');
++  the_handle = et_findtag(fig,'Direct');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','Iterative');
++  the_handle = et_findtag(fig,'Iterative');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','AutoLev');
++  the_handle = et_findtag(fig,'AutoLev');
+   set(the_handle,'Enable','off');
+-  the_handle = findobj(fig,'Tag','ScaleEqual');
++  the_handle = et_findtag(fig,'ScaleEqual');
+   set(the_handle,'Enable','off');
+ 
+ %% Disable the axes so that user cannot click again until this
+ %% one is finished.
+-    the_handle = findobj(fig,'Tag','MainAxes');
++    the_handle = et_findtag(fig,'MainAxes');
+     set(the_handle,'HitTest','off');
+ 
+ %% Disable the menus
+-   the_handle = findobj(fig,'Tag','FileMenu'); 
++   the_handle = et_findtag(fig,'FileMenu'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','ExtrasMenu'); 
++   the_handle = et_findtag(fig,'ExtrasMenu'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','ARPACKMenu'); 
++   the_handle = et_findtag(fig,'ARPACKMenu'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','TransientsMenu'); 
++   the_handle = et_findtag(fig,'TransientsMenu'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','NumbersMenu'); 
++   the_handle = et_findtag(fig,'NumbersMenu'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','DemosMenu'); 
++   the_handle = et_findtag(fig,'DemosMenu'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','WindowMenu'); 
++   the_handle = et_findtag(fig,'WindowMenu'); 
+    set(the_handle,'Enable','off');
+ 
+ % Can only use this for dense matrices - it will be re-enabled then
+-   the_handle = findobj(fig,'Tag','ExportSchur');
++   the_handle = et_findtag(fig,'ExportSchur');
+    set(the_handle,'Enable','off');
+ 
+ % Can only use this when we have eigenvalues
+-   the_handle = findobj(fig,'Tag','ExportEws');
++   the_handle = et_findtag(fig,'ExportEws');
+    set(the_handle,'Enable','off');
+ 
+ % Disable click/drag in axes
+diff --git a/private/draw_trans_lb.m b/private/draw_trans_lb.m
+index 59cc8d7..86cf3aa 100644
+--- a/private/draw_trans_lb.m
++++ b/private/draw_trans_lb.m
+@@ -72,9 +72,9 @@ end;
+     set(tfig,'CurrentAxes',cax1);
+     set(cax1,'NextPlot','add');
+     ax = axis(cax1);
+-    h = findobj(tfig,'Tag','lin_bnd');
++    h = et_findtag(tfig,'lin_bnd');
+     if ishandle(h), delete(h); end;
+-    h2 = findobj(tfig,'Tag','lin_bnd_t');
++    h2 = et_findtag(tfig,'lin_bnd_t');
+     if ishandle(h2), delete(h2); end;
+    %h = plot(data_pts,bnd,'g-','Parent',cax1,'linewidth',2); %%% EIGTOOL
+     h = plot(data_pts,bnd,'m-','Parent',cax1,'linewidth',2); %%% REVISION
+@@ -93,9 +93,9 @@ end;
+     set(tfig,'CurrentAxes',cax2);
+     set(cax2,'NextPlot','add');
+     ax = axis(cax2);
+-    hs = findobj(tfig,'Tag','log_bnd');
++    hs = et_findtag(tfig,'log_bnd');
+     if ishandle(hs), delete(hs); end;
+-    hs2 = findobj(tfig,'Tag','log_bnd_t');
++    hs2 = et_findtag(tfig,'log_bnd_t');
+     if ishandle(hs2), delete(hs2); end;
+    %hs = semilogy(data_pts,bnd,'g-','Parent',cax2,'linewidth',2); %%% EIGTOOL
+     hs = semilogy(data_pts,bnd,'m-','Parent',cax2,'linewidth',2); %%% REVISION
+diff --git a/private/draw_trans_lb_old.m b/private/draw_trans_lb_old.m
+index b3a2213..30afa32 100644
+--- a/private/draw_trans_lb_old.m
++++ b/private/draw_trans_lb_old.m
+@@ -70,9 +70,9 @@ end;
+     set(tfig,'CurrentAxes',cax1);
+     set(cax1,'NextPlot','add');
+     ax = axis(cax1);
+-    h = findobj(tfig,'Tag','lin_bnd');
++    h = et_findtag(tfig,'lin_bnd');
+     if ishandle(h), delete(h); end;
+-    h2 = findobj(tfig,'Tag','lin_bnd_t');
++    h2 = et_findtag(tfig,'lin_bnd_t');
+     if ishandle(h2), delete(h2); end;
+     h = plot(data_pts,bnd,'g-','Parent',cax1,'linewidth',2);
+     h2 = text(.8*ax(2),max_bnd+ax(4)/15,num2str(max_bnd,'%10.4g'),'parent',cax1,'fontweight','bold');
+@@ -90,9 +90,9 @@ end;
+     set(tfig,'CurrentAxes',cax2);
+     set(cax2,'NextPlot','add');
+     ax = axis(cax2);
+-    hs = findobj(tfig,'Tag','log_bnd');
++    hs = et_findtag(tfig,'log_bnd');
+     if ishandle(hs), delete(hs); end;
+-    hs2 = findobj(tfig,'Tag','log_bnd_t');
++    hs2 = et_findtag(tfig,'log_bnd_t');
+     if ishandle(hs2), delete(hs2); end;
+     hs = semilogy(data_pts,bnd,'g-','Parent',cax2,'linewidth',2);
+     hs2 = text(.8*ax(2),10^(log10(max_bnd)+log(ax(4)/max_bnd)/15),num2str(max_bnd,'%10.4g'),'parent',cax2,'fontweight','bold');
+diff --git a/private/enable_controls.m b/private/enable_controls.m
+index 271f549..7681f8f 100644
+--- a/private/enable_controls.m
++++ b/private/enable_controls.m
+@@ -28,20 +28,20 @@ function enable_controls(fig,ps_data)
+   enable_fov = ((mm==nn) & ~issparse(ps_data.matrix));
+ 
+ % Always enable all of the menus (except ARPACK, which depends on comp mode)
+-  the_handle = findobj(fig,'Tag','FileMenu'); 
++  the_handle = et_findtag(fig,'FileMenu'); 
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','DemosMenu'); 
++  the_handle = et_findtag(fig,'DemosMenu'); 
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','WindowMenu'); 
++  the_handle = et_findtag(fig,'WindowMenu'); 
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','Quit');
++  the_handle = et_findtag(fig,'Quit');
+   set(the_handle,'backgroundcolor',[0.702 0.705 0.702]);  % mpe addition: keeps button rectangular
+   set(the_handle,'Enable','on');
+ 
+-  the_handle = findobj(fig,'Tag','Import');
++  the_handle = et_findtag(fig,'Import');
+   set(the_handle,'Enable','on');
+ 
+-  the_handle = findobj(fig,'Tag','DepartureNormality');
++  the_handle = et_findtag(fig,'DepartureNormality');
+   if isfield(ps_data,'schur_matrix'),
+     set(the_handle,'Enable','on');
+   else  
+@@ -58,21 +58,21 @@ if ~isfield(ps_data,'zoom_list'),
+ elseif isfield(ps_data,'comp_stopped') & strcmp(ps_data.comp_stopped,'ARPACK')
+   enable_arpack(fig,ps_data);
+   set_menu_itms(fig,'off');
+-  the_handle = findobj(fig,'Tag','ExtrasMenu'); 
++  the_handle = et_findtag(fig,'ExtrasMenu'); 
+   set(the_handle,'Enable','on');
+ 
+ % Computation was in progress, now stopped, and we're in non-ARPACK mode
+ elseif isfield(ps_data,'comp_stopped') & strcmp(ps_data.comp_stopped,'PSA')
+   enable_edit_axes(fig);
+   set_menu_itms(fig,'off');
+-  the_handle = findobj(fig,'Tag','meshsize');
++  the_handle = et_findtag(fig,'meshsize');
+   set(the_handle,'Enable','on');
+   if projection_on==1,
+-    the_handle = findobj(fig,'Tag','Safety');
++    the_handle = et_findtag(fig,'Safety');
+     set(the_handle,'Enable','on');
+   end;
+   enable_arpack(fig,ps_data);
+-  the_handle = findobj(fig,'Tag','ExtrasMenu'); 
++  the_handle = et_findtag(fig,'ExtrasMenu'); 
+   set(the_handle,'Enable','on');
+ 
+ % Enable click/drag in axes again
+@@ -86,9 +86,9 @@ elseif isfield(ps_data,'comp_stopped') & strcmp(ps_data.comp_stopped,'PSA')
+ % In general use mode - no computation going on
+ else
+ 
+-  the_handle = findobj(fig,'Tag','ExtrasMenu'); 
++  the_handle = et_findtag(fig,'ExtrasMenu'); 
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','NumbersMenu'); 
++  the_handle = et_findtag(fig,'NumbersMenu'); 
+   set(the_handle,'Enable','on');
+   set_numbersmenu_itms(fig,ps_data);
+ 
+@@ -102,74 +102,74 @@ else
+ % OK to have this enabled during ARPACK computation - used to plot
+ % Ritz vectors
+   if enable_ewcond || strcmp(ps_data.comp,'ARPACK')==1,
+-    the_handle = findobj(fig,'Tag','EwCond');
++    the_handle = et_findtag(fig,'EwCond');
+     set(the_handle,'Enable','on');
+   end;
+ 
+ % If we're not in the middle of an ARPACK computation, can enable
+ % most things...
+   if strcmp(ps_data.comp,'ARPACK')~=1,
+-    the_handle = findobj(fig,'Tag','meshsize');
++    the_handle = et_findtag(fig,'meshsize');
+     set(the_handle,'Enable','on');
+ 
+ %% Only enable this if in psa mode (i.e. not for ARPACK mode, 
+ %% sparse matrices or Hessenberg (rect))
+     if projection_on==1,
+-      the_handle = findobj(fig,'Tag','Safety');
++      the_handle = et_findtag(fig,'Safety');
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','ExportSchur');
++      the_handle = et_findtag(fig,'ExportSchur');
+       set(the_handle,'Enable','on');
+     end;
+ 
+     if ~isempty(ps_data.ews),
+-      the_handle = findobj(fig,'Tag','ExportEws');
++      the_handle = et_findtag(fig,'ExportEws');
+       set(the_handle,'Enable','on');
+     end;
+ 
+ %% Enable the buttons
+ 
+-    the_handle = findobj(fig,'Tag','Plot3D');
++    the_handle = et_findtag(fig,'Plot3D');
+     set(the_handle,'Enable','on');
+ 
+ %% Only enable the Eig Cond No. & Pseudomode buttons if there are eigenvalues
+ %% and the matrix is square, or generated from Arnoldi factorisation
+     if enable_psmode,
+-      the_handle = findobj(fig,'Tag','PseudoMode');
++      the_handle = et_findtag(fig,'PseudoMode');
+       set(the_handle,'Enable','on');
+     end;
+ 
+ % Enable the Go! button according to the stored state
+-    the_handle = findobj(fig,'Tag','RedrawPlot');
++    the_handle = et_findtag(fig,'RedrawPlot');
+     set(the_handle,'Enable',ps_data.go_btn_state);
+ 
+-    the_handle = findobj(fig,'Tag','OrigPlot');
++    the_handle = et_findtag(fig,'OrigPlot');
+     set(the_handle,'Enable','on');
+-    the_handle = findobj(fig,'Tag','Print');
++    the_handle = et_findtag(fig,'Print');
+     set(the_handle,'Enable','on');
+     if enable_fov,
+-      the_handle = findobj(fig,'Tag','FieldOfVals');
++      the_handle = et_findtag(fig,'FieldOfVals');
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','TransientsMenu'); 
++      the_handle = et_findtag(fig,'TransientsMenu'); 
+       set(the_handle,'Enable','on');
+ 
+ % Enable/Disable the lower bound button depending on whether we
+ % have a valid figure
+       if find_trans_figure(fig,'A',1)<1, state = 'off';
+       else state = 'on'; end;
+-      the_handle = findobj(fig,'Tag','TransientLB'); 
++      the_handle = et_findtag(fig,'TransientLB'); 
+       set(the_handle,'Enable',state);
+-      the_handle = findobj(fig,'Tag','TransientBestLB'); 
++      the_handle = et_findtag(fig,'TransientBestLB'); 
+       set(the_handle,'Enable',state);
+     end;
+ 
+-    the_handle = findobj(fig,'Tag','AutoLev');
++    the_handle = et_findtag(fig,'AutoLev');
+     set(the_handle,'Enable','on');
+ 
+-    the_handle = findobj(fig,'Tag','firstlev');
++    the_handle = et_findtag(fig,'firstlev');
+     set(the_handle,'Enable','on');
+-    the_handle = findobj(fig,'Tag','lastlev');
++    the_handle = et_findtag(fig,'lastlev');
+     set(the_handle,'Enable','on');
+-    the_handle = findobj(fig,'Tag','nolev');
++    the_handle = et_findtag(fig,'nolev');
+     set(the_handle,'Enable','on');
+ 
+ % Enable click/drag in axes again
+@@ -186,43 +186,43 @@ end;
+ function enable_arpack(fig,ps_data)
+ 
+   if length(ps_data.input_matrix)>2,
+-    it_handle = findobj(fig,'Tag','Iterative');
++    it_handle = et_findtag(fig,'Iterative');
+     if get(it_handle,'Value')==1,
+-      the_handle = findobj(fig,'Tag','ARPACK_k');
++      the_handle = et_findtag(fig,'ARPACK_k');
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','Which');
++      the_handle = et_findtag(fig,'Which');
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','ARPACKMenu'); 
++      the_handle = et_findtag(fig,'ARPACKMenu'); 
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','ChooseP'); 
++      the_handle = et_findtag(fig,'ChooseP'); 
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','ChooseTol'); 
++      the_handle = et_findtag(fig,'ChooseTol'); 
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','ChooseMaxit'); 
++      the_handle = et_findtag(fig,'ChooseMaxit'); 
+       set(the_handle,'Enable','on');
+-      the_handle = findobj(fig,'Tag','ChooseV0'); 
++      the_handle = et_findtag(fig,'ChooseV0'); 
+       set(the_handle,'Enable','on');
+     end;
+     set(it_handle,'Enable','on');
+ 
+-    the_handle = findobj(fig,'Tag','Direct'); 
++    the_handle = et_findtag(fig,'Direct'); 
+     set(the_handle,'Enable','on');
+ 
+   end;
+ 
+ function set_menu_itms(fig,state)
+ 
+-    the_handle = findobj(fig,'Tag','Export');
++    the_handle = et_findtag(fig,'Export');
+     set(the_handle,'Enable',state);
+-    the_handle = findobj(fig,'Tag','FilePrint');
++    the_handle = et_findtag(fig,'FilePrint');
+     set(the_handle,'Enable',state);
+-    the_handle = findobj(fig,'Tag','CreateCode');
++    the_handle = et_findtag(fig,'CreateCode');
+     set(the_handle,'Enable',state);
+-    the_handle = findobj(fig,'Tag','PrintOnly');
++    the_handle = et_findtag(fig,'PrintOnly');
+     set(the_handle,'Enable',state);
+-    the_handle = findobj(fig,'Tag','Safety');
++    the_handle = et_findtag(fig,'Safety');
+     set(the_handle,'Enable',state);
+-    the_handle = findobj(fig,'Tag','UnequalLevels');
++    the_handle = et_findtag(fig,'UnequalLevels');
+     set(the_handle,'Enable',state);
+ 
+ 
+@@ -242,7 +242,7 @@ function set_numbersmenu_itms(fig,ps_data)
+       shape = 'r';
+     end;
+ 
+-    h = findobj(fig,'Tag','NumbersMenu');
++    h = et_findtag(fig,'NumbersMenu');
+     itms = get(h,'children');
+ 
+ % Enable each menu item accordingly
+diff --git a/private/enable_edit_axes.m b/private/enable_edit_axes.m
+index f2dcb2d..78d015e 100644
+--- a/private/enable_edit_axes.m
++++ b/private/enable_edit_axes.m
+@@ -10,18 +10,18 @@ function enable_edit_axes(fig)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-  the_handle = findobj(fig,'Tag','MainAxes');
++  the_handle = et_findtag(fig,'MainAxes');
+   set(the_handle,'HitTest','on');
+   set(fig,'WindowButtonDownFcn','eigtool_switch_fn(''PsArea'');');
+ 
+-  the_handle = findobj(fig,'Tag','xmin');
++  the_handle = et_findtag(fig,'xmin');
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','xmax');
++  the_handle = et_findtag(fig,'xmax');
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','ymin');
++  the_handle = et_findtag(fig,'ymin');
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','ymax');
++  the_handle = et_findtag(fig,'ymax');
+   set(the_handle,'Enable','on');
+-  the_handle = findobj(fig,'Tag','ScaleEqual');
++  the_handle = et_findtag(fig,'ScaleEqual');
+   set(the_handle,'Enable','on');
+ 
+diff --git a/private/et_findtag.m b/private/et_findtag.m
+new file mode 100644
+index 0000000..da31373
+--- /dev/null
++++ b/private/et_findtag.m
+@@ -0,0 +1,22 @@
++function h = et_findtag(handles, tag)
++%ET_FINDTAG  Same as FINDOBJ(HANDLES,'Tag',TAG), without reading every property.
++%   Searches HANDLES and their descendants (through the Children property, so
++%   handles with HandleVisibility 'off' are skipped, as FINDOBJ skips them)
++%   and returns those whose Tag equals TAG, ignoring case, in FINDOBJ's order.
++%   FINDOBJ reads all properties of every object it visits; EigTool searches
++%   its window of about 230 objects a few hundred times, which made that
++%   most of its running time in GNU Octave.
++all_h = handles(:);
++level = handles(:);
++while ~isempty(level),
++  kids = cell(numel(level),1);
++  for n = 1:numel(level),
++    kids{n} = get(level(n),'Children');
++  end;
++  level = vertcat(kids{:});
++  all_h = [all_h; level];
++end;
++if isempty(all_h), h = zeros(0,1); return; end;
++tags = get(all_h,'Tag');
++if ~iscell(tags), tags = {tags}; end;
++h = all_h(strcmpi(tags, tag));
+diff --git a/private/find_trans_figure.m b/private/find_trans_figure.m
+index 1df70a8..ebf8b79 100644
+--- a/private/find_trans_figure.m
++++ b/private/find_trans_figure.m
+@@ -41,8 +41,8 @@ function [fig,cax1,cax2,ftype] = find_trans_figure(guifig,ftype,get_h_only)
+ % Ignore the final character (underscore then type of transient)
+     if strcmp(the_tag(1:end-2),pmtag),
+       fig = figs(i); 
+-      cax1 = findobj(fig,'Tag','non_log');
+-      cax2 = findobj(fig,'Tag','log_axes');
++      cax1 = et_findtag(fig,'non_log');
++      cax2 = et_findtag(fig,'log_axes');
+       oftype = the_tag(end);
+ % If the types don't match, change the Tag
+       if ~strcmp(oftype,ftype) & ~strcmp(ftype,'A'),
+diff --git a/private/grow_main_axes.m b/private/grow_main_axes.m
+index ced6d7c..5cc26ef 100644
+--- a/private/grow_main_axes.m
++++ b/private/grow_main_axes.m
+@@ -14,8 +14,8 @@ function grow_main_axes(fig,grow)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-ma_h = findobj(fig,'Tag','MainAxes');
+-cb_h = findobj(fig,'Tag','MyColourBar');
++ma_h = et_findtag(fig,'MainAxes');
++cb_h = et_findtag(fig,'MyColourBar');
+ cb_children = get(cb_h,'children');
+ 
+ % If we're growing the main axes and not already grown
+@@ -42,7 +42,7 @@ if grow==1 && (strcmp(get(cb_h,'visible'),'on') || strcmp(get(ma_h,'visible'),'o
+ % If grow==0, we're shrinking them back again
+ elseif grow==0 & strcmp(get(cb_h,'visible'),'off'),
+ 
+-  mnu_itm_h = findobj(fig,'Tag','DisplayColourbar');
++  mnu_itm_h = et_findtag(fig,'DisplayColourbar');
+   cur_state = get(mnu_itm_h,'checked');
+   if strcmp(cur_state,'off'),
+     return;
+diff --git a/private/move_dimension_str.m b/private/move_dimension_str.m
+index 45fa9dd..2781a39 100644
+--- a/private/move_dimension_str.m
++++ b/private/move_dimension_str.m
+@@ -12,11 +12,11 @@ function move_dimension_str(fig,the_ax)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ %% Move the dimension, if it is on:
+-  mnu_itm_h = findobj(fig,'Tag','ShowDimension');
++  mnu_itm_h = et_findtag(fig,'ShowDimension');
+   cur_state = get(mnu_itm_h,'checked');
+   if strcmp(cur_state,'on'),
+ %% Move the text
+-    hdl = findobj(fig,'Tag','DimText');
++    hdl = et_findtag(fig,'DimText');
+     set(hdl,'units','pixels');
+     set(hdl,'position',[15 15 0]);
+   end;
+diff --git a/private/mycolourbar.m b/private/mycolourbar.m
+index 9cc0e06..7d6699c 100644
+--- a/private/mycolourbar.m
++++ b/private/mycolourbar.m
+@@ -17,7 +17,7 @@ function mycolourbar(cbarfig, ps_epslev,con,colour)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ %% Get a handle to the Colourbar Axes and make them the default.
+-mycb = findobj(cbarfig,'Tag','MyColourBar');
++mycb = et_findtag(cbarfig,'MyColourBar');
+ the_cur_axes = get(cbarfig,'CurrentAxes');
+ set(cbarfig,'CurrentAxes',mycb);
+ set(0,'CurrentFigure',cbarfig);
+diff --git a/private/new_matrix.m b/private/new_matrix.m
+index fa8c66d..c09df5b 100644
+--- a/private/new_matrix.m
++++ b/private/new_matrix.m
+@@ -41,7 +41,7 @@ function ps_data = new_matrix(A,fig,opts)
+ %  end;
+ 
+ %% Get a handle to the main axes
+-  cax = findobj(fig,'Tag','MainAxes');
++  cax = et_findtag(fig,'MainAxes');
+ 
+ % Save the important fields from before
+   old_ps_data = get(fig,'userdata');
+@@ -79,7 +79,7 @@ function ps_data = new_matrix(A,fig,opts)
+   end;
+ 
+ %% If this field is specified, set the colour options
+-  hdl = findobj(fig,'Tag','Colour');
++  hdl = et_findtag(fig,'Colour');
+   if colour==1,
+     set(hdl,'checked','on');
+   else
+@@ -87,7 +87,7 @@ function ps_data = new_matrix(A,fig,opts)
+   end;
+ 
+ %% Set the default line thickness if not already specified
+-  hdl = findobj(fig,'Tag','ThickLines');
++  hdl = et_findtag(fig,'ThickLines');
+   if thick_lines==0,
+     set(hdl,'checked','off');
+   elseif thick_lines==1,
+@@ -108,52 +108,52 @@ function ps_data = new_matrix(A,fig,opts)
+ 
+ %% Set the value for the dimension display setting if necessary
+   if dim==1,
+-    set(findobj(fig,'Tag','ShowDimension'),'Checked','on');
++    set(et_findtag(fig,'ShowDimension'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','ShowDimension'),'Checked','off');
++    set(et_findtag(fig,'ShowDimension'),'Checked','off');
+   end;
+ 
+ %%% Set the value for the grid display setting if necessary
+   if grid==1,
+-    set(findobj(fig,'Tag','ShowGrid'),'Checked','on');
++    set(et_findtag(fig,'ShowGrid'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','ShowGrid'),'Checked','off');
++    set(et_findtag(fig,'ShowGrid'),'Checked','off');
+   end;
+ 
+ %%% Set the value for the eigenvalue display setting if necessary
+   if no_ews==0,
+-    set(findobj(fig,'Tag','DisplayEWS'),'Checked','on');
++    set(et_findtag(fig,'DisplayEWS'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','DisplayEWS'),'Checked','off');
++    set(et_findtag(fig,'DisplayEWS'),'Checked','off');
+   end;
+ 
+   if no_psa==0,
+-    set(findobj(fig,'Tag','DisplayPSA'),'Checked','on');
++    set(et_findtag(fig,'DisplayPSA'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','DisplayPSA'),'Checked','off');
++    set(et_findtag(fig,'DisplayPSA'),'Checked','off');
+   end;
+ 
+ %%% Set the defaults for the imaginary axis/unit circle display
+   if imag_axis==1,
+-    set(findobj(fig,'Tag','DisplayImagA'),'Checked','on');
++    set(et_findtag(fig,'DisplayImagA'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','DisplayImagA'),'Checked','off');
++    set(et_findtag(fig,'DisplayImagA'),'Checked','off');
+   end;
+   if unit_circle==1,
+-    set(findobj(fig,'Tag','DisplayUnitC'),'Checked','on');
++    set(et_findtag(fig,'DisplayUnitC'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','DisplayUnitC'),'Checked','off');
++    set(et_findtag(fig,'DisplayUnitC'),'Checked','off');
+   end;
+ 
+ %% Show colourbar?
+   if colourbar==1,
+-    set(findobj(fig,'Tag','DisplayColourbar'),'Checked','on');
++    set(et_findtag(fig,'DisplayColourbar'),'Checked','on');
+   else
+-    set(findobj(fig,'Tag','DisplayColourbar'),'Checked','off');
++    set(et_findtag(fig,'DisplayColourbar'),'Checked','off');
+   end;
+ 
+ % Start with axis equal?
+-  set(findobj(fig,'Tag','ScaleEqual'),'Value',scale_equal);
++  set(et_findtag(fig,'ScaleEqual'),'Value',scale_equal);
+   if scale_equal==0,
+     set(cax,'DataAspectRatioMode','auto');
+   else
+@@ -175,12 +175,12 @@ function ps_data = new_matrix(A,fig,opts)
+ 
+ % Uncheck all the items in the Numbers menu (except the last one, which should
+ % be checked according to the preferences - the 'Display Points' item)
+-  hdl = findobj(fig,'Tag','NumbersMenu');
++  hdl = et_findtag(fig,'NumbersMenu');
+   hdls = get(hdl,'children');
+   for i=1:length(hdls),
+     set(hdls(i),'checked','off');
+   end;
+-  hdl = findobj(fig,'Tag','DisplayPoints');
++  hdl = et_findtag(fig,'DisplayPoints');
+   set(hdl,'checked',getpref('EigTool','disp_pts_default'));
+ 
+   ps_data.numbers = [];
+@@ -271,7 +271,7 @@ end;
+ 
+ % Set up the 'Which ews' menu properly
+   ps_data.ARPACK_which = '';
+-  which_hdl = findobj(fig,'Tag','Which');
++  which_hdl = et_findtag(fig,'Which');
+   which_vals = get(which_hdl,'userdata');
+   wm = ismember(which_vals,which);
+   if ~any(wm),
+@@ -281,7 +281,7 @@ end;
+   ps_data = switch_which(fig,cax,this_ver,ps_data,1);
+ 
+ % Set the ARPACK k parameter
+-  hdl = findobj(fig,'Tag','ARPACK_k');
++  hdl = et_findtag(fig,'ARPACK_k');
+   set(hdl,'String',num2str(k));
+ 
+ % Set the other ARPACK parameters
+@@ -444,10 +444,10 @@ end;
+     end
+ %% Compute the field of values if necessary
+     if fov==1 && m==n && ~issparse(A),
+-      set(findobj(fig,'Tag','FieldOfVals'),'value',1); % Set the state
++      set(et_findtag(fig,'FieldOfVals'),'value',1); % Set the state
+       ps_data = switch_fieldofvals(fig,cax,this_ver,ps_data);
+     else
+-      set(findobj(fig,'Tag','FieldOfVals'),'value',0); % Set the state
++      set(et_findtag(fig,'FieldOfVals'),'value',0); % Set the state
+     end;
+   else
+ 
+@@ -459,9 +459,9 @@ end;
+ 
+ %% Set the GUI for iterative method (user will be able to change parameters)
+     ps_data = switch_method(fig,cax,this_ver,ps_data,'Indirect',1);
+-    it_handle = findobj(fig,'Tag','Iterative');
++    it_handle = et_findtag(fig,'Iterative');
+     set(it_handle,'Enable','on');
+-    the_handle = findobj(fig,'Tag','Direct');
++    the_handle = et_findtag(fig,'Direct');
+     set(the_handle,'Enable','on');
+ 
+     set(fig,'userdata',ps_data);
+diff --git a/private/psa_computation.m b/private/psa_computation.m
+index d0e2ce0..5383f2f 100644
+--- a/private/psa_computation.m
++++ b/private/psa_computation.m
+@@ -290,7 +290,7 @@ if ~issparse(T) & n==m,
+ % Check to see whether we're supposed to be paused; if so, wait
+ % for resume to be chosen.
+        if pause_comp(opts.fig)==1, 
+-         hdl = findobj(opts.fig,'Tag','Pause');
++         hdl = et_findtag(opts.fig,'Pause');
+          waitfor(hdl,'Callback');
+        end;
+        if stop_comp==opts.fig,
+@@ -328,7 +328,7 @@ end;
+ % ttime holds the total time spent on lu fact & Lanczos so far
+   ttime = 0;
+ % Save the handle for the text to update
+-  msgbar_handle = findobj(opts.fig,'Tag','MessageText');
++  msgbar_handle = et_findtag(opts.fig,'MessageText');
+ % Want to ignore the first data point as this can be unusually slow
+   first_time = 1;
+ 
+@@ -351,7 +351,7 @@ end;
+ % Check to see whether we're supposed to be paused; if so, wait
+ % for resume to be chosen.
+       if pause_comp(opts.fig)==1, 
+-        hdl = findobj(opts.fig,'Tag','Pause');
++        hdl = et_findtag(opts.fig,'Pause');
+         waitfor(hdl,'Callback');
+       end;
+ 
+@@ -448,7 +448,7 @@ end;
+ % Check to see whether we're supposed to be paused; if so, wait
+ % for resume to be chosen.
+         if pause_comp(opts.fig)==1, 
+-          hdl = findobj(opts.fig,'Tag','Pause');
++          hdl = et_findtag(opts.fig,'Pause');
+           waitfor(hdl,'Callback');
+         end;
+ 
+diff --git a/private/set_edit_text.m b/private/set_edit_text.m
+index e3459ce..ceed9a9 100644
+--- a/private/set_edit_text.m
++++ b/private/set_edit_text.m
+@@ -13,31 +13,31 @@ function set_edit_text(fig,fig_axes,ps_epslev,ps_npts,ps_proj)
+ %% Now set up the edit text boxes in the gui with the current values:
+ 
+ if nargin>1,
+-  the_handle = findobj(fig,'Tag','xmin');
++  the_handle = et_findtag(fig,'xmin');
+   set(the_handle,'String',num2str(fig_axes(1)));
+-  the_handle = findobj(fig,'Tag','xmax');
++  the_handle = et_findtag(fig,'xmax');
+   set(the_handle,'String',num2str(fig_axes(2)));
+-  the_handle = findobj(fig,'Tag','ymin');
++  the_handle = et_findtag(fig,'ymin');
+   set(the_handle,'String',num2str(fig_axes(3)));
+-  the_handle = findobj(fig,'Tag','ymax');
++  the_handle = et_findtag(fig,'ymax');
+   set(the_handle,'String',num2str(fig_axes(4)));
+ end;
+ 
+ if nargin>2,
+-  the_handle = findobj(fig,'Tag','firstlev');
++  the_handle = et_findtag(fig,'firstlev');
+   set(the_handle,'String',num2str(ps_epslev.first));
+-  the_handle = findobj(fig,'Tag','lastlev');
++  the_handle = et_findtag(fig,'lastlev');
+   set(the_handle,'String',num2str(ps_epslev.last));
+-  the_handle = findobj(fig,'Tag','nolev');
++  the_handle = et_findtag(fig,'nolev');
+   set(the_handle,'String',num2str(ps_epslev.step));
+ end;
+ 
+ if nargin>3,
+-  the_handle = findobj(fig,'Tag','meshsize');
++  the_handle = et_findtag(fig,'meshsize');
+   set(the_handle,'String',num2str(ps_npts));
+ end;
+ 
+ % Reset the text in the ARPACK k box (to eliminate spaces etc.)
+-  the_handle = findobj(fig,'Tag','ARPACK_k');
++  the_handle = et_findtag(fig,'ARPACK_k');
+   set(the_handle,'String',num2str(get(the_handle,'String')));
+ 
+diff --git a/private/shrink_gui.m b/private/shrink_gui.m
+index 10f23c8..3935c65 100644
+--- a/private/shrink_gui.m
++++ b/private/shrink_gui.m
+@@ -27,5 +27,5 @@ p = get(fig,'position');
+ set(fig,'position',scale*p);
+ 
+ % Reduce the fontsize in the message text a bit
+-h = findobj(fig,'Tag','MessageText');
++h = et_findtag(fig,'MessageText');
+ set(h,'fontsize',12);
+diff --git a/private/switch_arpack_auto_ax.m b/private/switch_arpack_auto_ax.m
+index a5a9a9b..d0d66ca 100644
+--- a/private/switch_arpack_auto_ax.m
++++ b/private/switch_arpack_auto_ax.m
+@@ -10,7 +10,7 @@ function ps_data = switch_arpack_auto_ax(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++      mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_colour.m b/private/switch_colour.m
+index 6a837ed..909c825 100644
+--- a/private/switch_colour.m
++++ b/private/switch_colour.m
+@@ -11,7 +11,7 @@ function ps_data = switch_colour(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','Colour');
++      mnu_itm_h = et_findtag(fig,'Colour');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_createcode.m b/private/switch_createcode.m
+index c8598e7..248b001 100644
+--- a/private/switch_createcode.m
++++ b/private/switch_createcode.m
+@@ -32,40 +32,40 @@ function ps_data = switch_createcode(fig,cax,ps_data)
+ 
+     disp(['opts.ax=[',num2str(ps_data.zoom_list{ps_data.zoom_pos}.ax),'];']);
+     disp(['opts.proj_lev=',num2str(ps_data.zoom_list{ps_data.zoom_pos}.proj_lev),';']);
+-    if strcmp(get(findobj(fig,'Tag','Colour'),'checked'),'on'), colour = 1;
++    if strcmp(get(et_findtag(fig,'Colour'),'checked'),'on'), colour = 1;
+     else colour= 0; end;
+     disp(['opts.colour=',num2str(colour),';']);
+-    if strcmp(get(findobj(fig,'Tag','ThickLines'),'checked'),'on'), thicklines = 1;
++    if strcmp(get(et_findtag(fig,'ThickLines'),'checked'),'on'), thicklines = 1;
+     else thicklines = 0; end;
+     disp(['opts.thick_lines=',num2str(thicklines),';']);
+-    disp(['opts.scale_equal=',num2str(get(findobj(fig,'Tag','ScaleEqual'),'Value')),';']);
+-    if strcmp(get(findobj(fig,'Tag','ShowGrid'),'checked'),'on'), show_grid = 1;
++    disp(['opts.scale_equal=',num2str(get(et_findtag(fig,'ScaleEqual'),'Value')),';']);
++    if strcmp(get(et_findtag(fig,'ShowGrid'),'checked'),'on'), show_grid = 1;
+     else show_grid = 0; end;
+     disp(['opts.grid=',num2str(show_grid),';']);
+-    if strcmp(get(findobj(fig,'Tag','ShowDimension'),'checked'),'on'), show_dim = 1;
++    if strcmp(get(et_findtag(fig,'ShowDimension'),'checked'),'on'), show_dim = 1;
+     else show_dim = 0; end;
+     disp(['opts.dim=',num2str(show_dim),';']);
+-    if strcmp(get(findobj(fig,'Tag','DisplayEWS'),'checked'),'on'), no_ews = 0;
++    if strcmp(get(et_findtag(fig,'DisplayEWS'),'checked'),'on'), no_ews = 0;
+     else no_ews = 1; end;
+     disp(['opts.no_ews=',num2str(no_ews),';']);
+-    if strcmp(get(findobj(fig,'Tag','DisplayPSA'),'checked'),'on'), no_psa = 0;
++    if strcmp(get(et_findtag(fig,'DisplayPSA'),'checked'),'on'), no_psa = 0;
+     else no_psa = 1; end;
+     disp(['opts.no_psa=',num2str(no_psa),';']);
+-    disp(['opts.fov=',num2str(get(findobj(fig,'Tag','FieldOfVals'),'Value')),';']);
+-    if strcmp(get(findobj(fig,'Tag','DisplayColourbar'),'checked'),'on'), cbar = 1;
++    disp(['opts.fov=',num2str(get(et_findtag(fig,'FieldOfVals'),'Value')),';']);
++    if strcmp(get(et_findtag(fig,'DisplayColourbar'),'checked'),'on'), cbar = 1;
+     else cbar = 0; end;
+     disp(['opts.colourbar=',num2str(cbar),';']);
+-    if strcmp(get(findobj(fig,'Tag','DisplayImagA'),'checked'),'on'), imaga = 1;
++    if strcmp(get(et_findtag(fig,'DisplayImagA'),'checked'),'on'), imaga = 1;
+     else imaga = 0; end;
+     disp(['opts.imag_axis=',num2str(imaga),';']);
+-    if strcmp(get(findobj(fig,'Tag','DisplayUnitC'),'checked'),'on'), unitc = 1;
++    if strcmp(get(et_findtag(fig,'DisplayUnitC'),'checked'),'on'), unitc = 1;
+     else unitc = 0; end;
+     disp(['opts.unit_circle=',num2str(unitc),';']);
+ 
+-    direct = get(findobj(fig,'Tag','Direct'),'Value');
++    direct = get(et_findtag(fig,'Direct'),'Value');
+     disp(['opts.direct=',num2str(direct),';']);
+     if direct==0,
+-      disp(['opts.k=',get(findobj(fig,'Tag','ARPACK_k'),'String'),';']);
++      disp(['opts.k=',get(et_findtag(fig,'ARPACK_k'),'String'),';']);
+       disp(['opts.which=''',ps_data.ARPACK_which,''';']);
+       if ~strcmp(ps_data.ARPACK_p,'auto'), 
+         disp(['opts.p=',num2str(ps_data.ARPACK_p),';']);
+diff --git a/private/switch_demo.m b/private/switch_demo.m
+index 4838daf..6482c50 100644
+--- a/private/switch_demo.m
++++ b/private/switch_demo.m
+@@ -11,7 +11,7 @@ function ps_data = switch_demo(fig,ps_data,the_demo)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ %% Should we be using the fine or coarse grid?
+-    mnu_itm_h = findobj(fig,'Tag','FinerGrid');
++    mnu_itm_h = et_findtag(fig,'FinerGrid');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       grid_size = 'F';
+diff --git a/private/switch_display_colourbar.m b/private/switch_display_colourbar.m
+index d8fda7e..13c692d 100644
+--- a/private/switch_display_colourbar.m
++++ b/private/switch_display_colourbar.m
+@@ -11,7 +11,7 @@ function ps_data = switch_display_colourbar(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','DisplayColourbar');
++      mnu_itm_h = et_findtag(fig,'DisplayColourbar');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_display_ews.m b/private/switch_display_ews.m
+index 54bacc8..375f5c9 100644
+--- a/private/switch_display_ews.m
++++ b/private/switch_display_ews.m
+@@ -11,7 +11,7 @@ function ps_data = switch_display_ews(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
++      mnu_itm_h = et_findtag(fig,'DisplayEWS');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_display_imaga.m b/private/switch_display_imaga.m
+index b672416..2f50f30 100644
+--- a/private/switch_display_imaga.m
++++ b/private/switch_display_imaga.m
+@@ -11,7 +11,7 @@ function ps_data = switch_display_imaga(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','DisplayImagA');
++      mnu_itm_h = et_findtag(fig,'DisplayImagA');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_display_psa.m b/private/switch_display_psa.m
+index 468485b..9b3b4d7 100644
+--- a/private/switch_display_psa.m
++++ b/private/switch_display_psa.m
+@@ -11,7 +11,7 @@ function ps_data = switch_display_psa(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','DisplayPSA');
++      mnu_itm_h = et_findtag(fig,'DisplayPSA');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_display_unitc.m b/private/switch_display_unitc.m
+index 0ff6b51..afa02ef 100644
+--- a/private/switch_display_unitc.m
++++ b/private/switch_display_unitc.m
+@@ -11,7 +11,7 @@ function ps_data = switch_display_unitc(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','DisplayUnitC');
++      mnu_itm_h = et_findtag(fig,'DisplayUnitC');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_displaypoints.m b/private/switch_displaypoints.m
+index 26a3373..664b33e 100644
+--- a/private/switch_displaypoints.m
++++ b/private/switch_displaypoints.m
+@@ -11,13 +11,13 @@ function ps_data = switch_displaypoints(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','DisplayPoints');
++      mnu_itm_h = et_findtag(fig,'DisplayPoints');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+       else
+ % Uncheck all the items in the Numbers menu
+-        hdl = findobj(fig,'Tag','NumbersMenu');
++        hdl = et_findtag(fig,'NumbersMenu');
+         hdls = get(hdl,'children');
+         for i=1:length(hdls),
+           set(hdls(i),'checked','off');
+diff --git a/private/switch_editxmax.m b/private/switch_editxmax.m
+index f9a565d..e009dd4 100644
+--- a/private/switch_editxmax.m
++++ b/private/switch_editxmax.m
+@@ -75,6 +75,6 @@ function ps_data = switch_editxmax(fig,cax,ps_data)
+       ps_data = update_messagebar(fig,ps_data,2);
+     else
+ %% If doing an ARPACK computation, switch to manual axes
+-      mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++      mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+       set(mnu_itm_h,'checked','off');
+     end;
+diff --git a/private/switch_editxmin.m b/private/switch_editxmin.m
+index dcc3026..7836966 100644
+--- a/private/switch_editxmin.m
++++ b/private/switch_editxmin.m
+@@ -76,6 +76,6 @@ function ps_data = switch_editxmin(fig,cax,ps_data)
+       ps_data = update_messagebar(fig,ps_data,2);
+     else
+ %% If doing an ARPACK computation, switch to manual axes
+-      mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++      mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+       set(mnu_itm_h,'checked','off');
+     end;
+diff --git a/private/switch_editymax.m b/private/switch_editymax.m
+index 7f075cc..6bc6ce6 100644
+--- a/private/switch_editymax.m
++++ b/private/switch_editymax.m
+@@ -75,6 +75,6 @@ function ps_data = switch_editymax(fig,cax,ps_data)
+       ps_data = update_messagebar(fig,ps_data,2);
+     else
+ %% If doing an ARPACK computation, switch to manual axes
+-      mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++      mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+       set(mnu_itm_h,'checked','off');
+     end;
+diff --git a/private/switch_editymin.m b/private/switch_editymin.m
+index 9ac123e..868aa3e 100644
+--- a/private/switch_editymin.m
++++ b/private/switch_editymin.m
+@@ -75,6 +75,6 @@ function ps_data = switch_editymin(fig,cax,ps_data)
+       ps_data = update_messagebar(fig,ps_data,2);
+     else
+ %% If doing an ARPACK computation, switch to manual axes
+-      mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++      mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+       set(mnu_itm_h,'checked','off');
+     end;
+diff --git a/private/switch_fieldofvals.m b/private/switch_fieldofvals.m
+index f4ae2d2..aa8bdb4 100644
+--- a/private/switch_fieldofvals.m
++++ b/private/switch_fieldofvals.m
+@@ -15,10 +15,10 @@ function ps_data = switch_fieldofvals(fig,cax,this_ver,ps_data)
+    stop_comp = 0;
+ 
+ %% Save the state of the Go btn for afterwards
+-   the_handle = findobj(fig,'Tag','RedrawPlot');
++   the_handle = et_findtag(fig,'RedrawPlot');
+    go_state = get(the_handle,'Enable');
+ 
+-   mnu_itm_h = findobj(fig,'Tag','FieldOfVals');
++   mnu_itm_h = et_findtag(fig,'FieldOfVals');
+    cur_state = get(mnu_itm_h,'value');
+    if cur_state==1,
+ 
+diff --git a/private/switch_finergrid.m b/private/switch_finergrid.m
+index 972aa39..278b3b4 100644
+--- a/private/switch_finergrid.m
++++ b/private/switch_finergrid.m
+@@ -11,7 +11,7 @@ function ps_data = switch_finergrid(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','FinerGrid');
++      mnu_itm_h = et_findtag(fig,'FinerGrid');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_fovnpts.m b/private/switch_fovnpts.m
+index c8162dd..da99660 100644
+--- a/private/switch_fovnpts.m
++++ b/private/switch_fovnpts.m
+@@ -45,7 +45,7 @@ function ps_data = switch_fovnpts(fig,cax,this_ver,ps_data)
+ 
+ % If fov is already displayed, pretend button pressed to ensure recomputed
+ % with new number of points
+-          mnu_itm_h = findobj(fig,'Tag','FieldOfVals');
++          mnu_itm_h = et_findtag(fig,'FieldOfVals');
+           cur_state = get(mnu_itm_h,'value');
+           if cur_state==1,
+             ps_data = switch_fieldofvals(fig,cax,this_ver,ps_data);
+diff --git a/private/switch_largermatrix.m b/private/switch_largermatrix.m
+index d212ea3..26e920f 100644
+--- a/private/switch_largermatrix.m
++++ b/private/switch_largermatrix.m
+@@ -11,7 +11,7 @@ function ps_data = switch_largermatrix(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','LargerMatrix');
++      mnu_itm_h = et_findtag(fig,'LargerMatrix');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_method.m b/private/switch_method.m
+index db8c223..9fbb0ff 100644
+--- a/private/switch_method.m
++++ b/private/switch_method.m
+@@ -11,14 +11,14 @@ function ps_data = switch_method(fig,cax,this_ver,ps_data,btn,set_only)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-     fov_hdl = findobj(fig,'Tag','FieldOfVals');
++     fov_hdl = et_findtag(fig,'FieldOfVals');
+      [m,n] = size(ps_data.input_matrix);
+ 
+ % Set the radio buttons correctly
+      if strcmp(btn,'Direct'), 
+-       set(findobj(fig,'Tag','Direct'),'value',1);
+-       set(findobj(fig,'Tag','Iterative'),'value',0);
+-       set(findobj(fig,'Tag','Iterative'),'Callback','eigtool_switch_fn(''Iterative'')');
++       set(et_findtag(fig,'Direct'),'value',1);
++       set(et_findtag(fig,'Iterative'),'value',0);
++       set(et_findtag(fig,'Iterative'),'Callback','eigtool_switch_fn(''Iterative'')');
+ % Change back to the input matrix if we have a dense square matrix
+        if isfield(ps_data,'schur_matrix'),
+          ps_data.matrix = ps_data.schur_matrix;
+@@ -49,8 +49,8 @@ function ps_data = switch_method(fig,cax,this_ver,ps_data,btn,set_only)
+        
+        state = 'off';
+      else
+-       set(findobj(fig,'Tag','Direct'),'value',0);
+-       set(findobj(fig,'Tag','Iterative'),'value',1);
++       set(et_findtag(fig,'Direct'),'value',0);
++       set(et_findtag(fig,'Iterative'),'value',1);
+        if ~isfield(ps_data,'schur_matrix')  % mpe
+           set(fov_hdl,'Enable','off');
+   %       fprintf('turing fov off: have Schur? %d\n', isfield(ps_data,'schur_matrix'));
+@@ -59,9 +59,9 @@ function ps_data = switch_method(fig,cax,this_ver,ps_data,btn,set_only)
+      end;
+ 
+ % Now enable/disable the ARPACK controls
+-     set(findobj(fig,'Tag','ARPACK_k'),'Enable',state);
+-     set(findobj(fig,'Tag','Which'),'Enable',state);
+-     set(findobj(fig,'Tag','ARPACKMenu'),'Enable',state);
++     set(et_findtag(fig,'ARPACK_k'),'Enable',state);
++     set(et_findtag(fig,'Which'),'Enable',state);
++     set(et_findtag(fig,'ARPACKMenu'),'Enable',state);
+ 
+ % Enable the Go button
+      if nargin<6 | set_only==0,
+diff --git a/private/switch_mtxexps.m b/private/switch_mtxexps.m
+index d5cf0ad..870d2db 100644
+--- a/private/switch_mtxexps.m
++++ b/private/switch_mtxexps.m
+@@ -128,7 +128,7 @@ function ps_data = switch_mtxexps(fig,cax,this_ver,ps_data)
+ 
+ % Stop the computation if the numbers get too large or too small
+     if max_tp>1e130 | min_tp<1e-130,
+-      cb = get(findobj(tfig,'Tag','Stop!'),'Callback');
++      cb = get(et_findtag(tfig,'Stop!'),'Callback');
+       eval(cb);
+       h = warndlg('Computation stopped due to numbers going out of range','Out of range','modal');
+       waitfor(h);
+diff --git a/private/switch_mtxpowers.m b/private/switch_mtxpowers.m
+index 69fe476..6c87472 100644
+--- a/private/switch_mtxpowers.m
++++ b/private/switch_mtxpowers.m
+@@ -95,12 +95,12 @@ function ps_data = switch_mtxpowers(fig,cax,this_ver,ps_data)
+ 
+ % Stop the computation if the numbers get too large or too small
+     if max_tp>1e130 | (min_tp<1e-130 & min_tp~=0),
+-      cb = get(findobj(tfig,'Tag','Stop!'),'Callback');
++      cb = get(et_findtag(tfig,'Stop!'),'Callback');
+       eval(cb);
+       h = warndlg('Computation stopped due to numbers going out of range','Out of range','modal');
+       waitfor(h);
+     elseif min_tp==0,
+-      cb = get(findobj(tfig,'Tag','Stop!'),'Callback');
++      cb = get(et_findtag(tfig,'Stop!'),'Callback');
+       eval(cb);
+       h = warndlg('Computation stopped due to exactly zero matrix','Zero matrix found','modal');
+       waitfor(h);
+diff --git a/private/switch_pause.m b/private/switch_pause.m
+index 76ada11..41b9708 100644
+--- a/private/switch_pause.m
++++ b/private/switch_pause.m
+@@ -27,7 +27,7 @@ function ps_data = switch_pause(fig,ps_data,btn,state)
+       toggle_pause_btn(fig,'Resume',state);
+       ps_data = update_messagebar(fig,ps_data,36);
+       if strcmp(ps_data.comp,'ARPACK'),
+-        the_handle = findobj(fig,'Tag','ARPACKMenu'); 
++        the_handle = et_findtag(fig,'ARPACKMenu'); 
+         set(the_handle,'Enable','on');
+         enable_edit_axes(fig);
+       end;
+diff --git a/private/switch_print.m b/private/switch_print.m
+index 37c56e7..a4f4f51 100644
+--- a/private/switch_print.m
++++ b/private/switch_print.m
+@@ -14,7 +14,7 @@ function switch_print(fig,ps_data)
+     if isfield(ps_data,'print_line_thickness'),
+        line_thickness = ps_data.print_line_thickness;
+     else
+-       hdl = findobj(fig,'Tag','ThickLines');
++       hdl = et_findtag(fig,'ThickLines');
+        cur_state = get(hdl,'checked');
+        if strcmp(cur_state,'on'),
+          line_thickness = 1;
+@@ -42,16 +42,16 @@ function switch_print(fig,ps_data)
+     end;
+ 
+ %% Get the matrix dimension if necessary
+-    mnu_itm_h = findobj(fig,'Tag','ShowDimension');
++    mnu_itm_h = et_findtag(fig,'ShowDimension');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+-      dim_str = get(findobj(fig,'Tag','DimText'),'string');
++      dim_str = get(et_findtag(fig,'DimText'),'string');
+     else
+       dim_str = '';
+     end;
+ 
+ %% Get the matrix dimension if necessary
+-    mnu_itm_h = findobj(fig,'Tag','ShowGrid');
++    mnu_itm_h = et_findtag(fig,'ShowGrid');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       grid_on = 1;
+@@ -68,7 +68,7 @@ function switch_print(fig,ps_data)
+     end;  
+ 
+ %% Display the ews depending on menu selection
+-    mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
++    mnu_itm_h = et_findtag(fig,'DisplayEWS');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       ews = ps_data.ews;
+@@ -77,7 +77,7 @@ function switch_print(fig,ps_data)
+     end;
+ 
+ %% Display the psa depending on menu selection
+-    mnu_itm_h = findobj(fig,'Tag','DisplayPSA');
++    mnu_itm_h = et_findtag(fig,'DisplayPSA');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       Z = ps_data.zoom_list{ps_data.zoom_pos}.Z;
+@@ -85,7 +85,7 @@ function switch_print(fig,ps_data)
+       Z = zeros(size(ps_data.zoom_list{ps_data.zoom_pos}.Z));
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','Colour');
++    mnu_itm_h = et_findtag(fig,'Colour');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       colour = 1;
+@@ -93,7 +93,7 @@ function switch_print(fig,ps_data)
+       colour = 0;
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayImagA');
++    mnu_itm_h = et_findtag(fig,'DisplayImagA');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       imag_axis = 1;
+@@ -101,7 +101,7 @@ function switch_print(fig,ps_data)
+       imag_axis = 0;
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayUnitC');
++    mnu_itm_h = et_findtag(fig,'DisplayUnitC');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       unit_circle = 1;
+@@ -109,7 +109,7 @@ function switch_print(fig,ps_data)
+       unit_circle = 0;
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayColourbar');
++    mnu_itm_h = et_findtag(fig,'DisplayColourbar');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       colourbar = 1;
+@@ -128,7 +128,7 @@ function switch_print(fig,ps_data)
+                     ews, ...
+                     colour, ...
+                     line_thickness, ...
+-                    get(findobj(fig,'Tag','ScaleEqual'),'Value'), ...
++                    get(et_findtag(fig,'ScaleEqual'),'Value'), ...
+                     dim_str,grid_on,fov,approx_ews, ...
+                     imag_axis,unit_circle,colourbar,the_figure);
+ 
+diff --git a/private/switch_print3d.m b/private/switch_print3d.m
+index de5e8ad..501d46e 100644
+--- a/private/switch_print3d.m
++++ b/private/switch_print3d.m
+@@ -27,7 +27,7 @@ function switch_print3d(fig,ps_data)
+ 	    'Callback','et_plot3d_switch_fn(''DispEws'')', ...
+ 	    'Label','Display &Eigenvalues', ...
+ 	    'Tag','DispEws');
+-    mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
++    mnu_itm_h = et_findtag(fig,'DisplayEWS');
+     cur_state = get(mnu_itm_h,'checked');
+     set(h2,'Checked',cur_state);
+ 
+diff --git a/private/switch_printonly.m b/private/switch_printonly.m
+index 5279846..37a9e83 100644
+--- a/private/switch_printonly.m
++++ b/private/switch_printonly.m
+@@ -21,14 +21,14 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+     Z = ps_data.zoom_list{ps_data.zoom_pos}.Z;
+     x = ps_data.zoom_list{ps_data.zoom_pos}.x;
+     y = ps_data.zoom_list{ps_data.zoom_pos}.y;
+-    hdl = findobj(fig,'Tag','ThickLines');
++    hdl = et_findtag(fig,'ThickLines');
+     cur_state = get(hdl,'checked');
+     if strcmp(cur_state,'on'),
+       thick_lines = 1;
+     else
+       thick_lines = 0;
+     end;
+-    mnu_itm_h = findobj(fig,'Tag','Colour');
++    mnu_itm_h = et_findtag(fig,'Colour');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       colour = 1;
+@@ -36,7 +36,7 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+       colour = 0;
+     end;
+     levels = exp_lev(ps_data.zoom_list{ps_data.zoom_pos}.levels);
+-    if get(findobj(fig,'Tag','ScaleEqual'),'Value')==1, %% Currently on equal scale
++    if get(et_findtag(fig,'ScaleEqual'),'Value')==1, %% Currently on equal scale
+       scale_equal = 1;
+     else                     %% not on equal scale
+       scale_equal = 0;
+@@ -45,16 +45,16 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+     ax = ps_data.zoom_list{ps_data.zoom_pos}.ax;
+ 
+ %% Get the matrix dimension if necessary
+-    mnu_itm_h = findobj(fig,'Tag','ShowDimension');
++    mnu_itm_h = et_findtag(fig,'ShowDimension');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+-      dim_str = get(findobj(fig,'Tag','DimText'),'string');
++      dim_str = get(et_findtag(fig,'DimText'),'string');
+     else
+       dim_str = '';
+     end;
+   
+ %% Get the grid if necessary
+-    mnu_itm_h = findobj(fig,'Tag','ShowGrid');
++    mnu_itm_h = et_findtag(fig,'ShowGrid');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       grid_on = 1;
+@@ -71,7 +71,7 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+     end;  
+ 
+ %% Save whether the ews are displayed or not
+-    mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
++    mnu_itm_h = et_findtag(fig,'DisplayEWS');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       no_ews = 0;
+@@ -79,7 +79,7 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+       no_ews = 1;
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayImagA');
++    mnu_itm_h = et_findtag(fig,'DisplayImagA');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       imag_axis = 1;
+@@ -87,7 +87,7 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+       imag_axis = 0;
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayUnitC');
++    mnu_itm_h = et_findtag(fig,'DisplayUnitC');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       unit_circle = 1;
+@@ -95,7 +95,7 @@ function ps_data = switch_printonly(fig,cax,ps_data)
+       unit_circle = 0;
+     end;
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayColourbar');
++    mnu_itm_h = et_findtag(fig,'DisplayColourbar');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       colourbar = 1;
+diff --git a/private/switch_progallshifts.m b/private/switch_progallshifts.m
+index 70a32a2..2df11dd 100644
+--- a/private/switch_progallshifts.m
++++ b/private/switch_progallshifts.m
+@@ -11,7 +11,7 @@ function ps_data = switch_progallshifts(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ProgAllShifts');
++      mnu_itm_h = et_findtag(fig,'ProgAllShifts');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_progpsa.m b/private/switch_progpsa.m
+index d6912d0..522ce4d 100644
+--- a/private/switch_progpsa.m
++++ b/private/switch_progpsa.m
+@@ -11,7 +11,7 @@ function ps_data = switch_progpsa(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ProgPSA');
++      mnu_itm_h = et_findtag(fig,'ProgPSA');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_progrvals.m b/private/switch_progrvals.m
+index a52da1a..e9de9aa 100644
+--- a/private/switch_progrvals.m
++++ b/private/switch_progrvals.m
+@@ -11,7 +11,7 @@ function ps_data = switch_progrvals(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ProgRVals');
++      mnu_itm_h = et_findtag(fig,'ProgRVals');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_psarea.m b/private/switch_psarea.m
+index bdffb26..727f984 100644
+--- a/private/switch_psarea.m
++++ b/private/switch_psarea.m
+@@ -111,7 +111,7 @@ function ps_data = switch_psarea(fig,cax,this_ver,ps_data)
+ % If we're in an ARPACK computation...
+           if strcmp(ps_data.comp,'ARPACK')==1,
+  %% If doing an ARPACK computation, switch to manual axes
+-            mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++            mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+             set(mnu_itm_h,'checked','off');
+           else
+ %% This level is currently zoomed, not computed
+@@ -145,7 +145,7 @@ function ps_data = switch_psarea(fig,cax,this_ver,ps_data)
+ % If we're in an ARPACK computation...
+           if strcmp(ps_data.comp,'ARPACK')==1,
+  %% If doing an ARPACK computation, switch to manual axes
+-            mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++            mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+             set(mnu_itm_h,'checked','off');
+             if this_ver<6,
+               set(fig,'CurrentAxes',cax);
+@@ -227,7 +227,7 @@ function ps_data = switch_psarea(fig,cax,this_ver,ps_data)
+ % If we're in an ARPACK computation...
+         if strcmp(ps_data.comp,'ARPACK')==1,
+  %% If doing an ARPACK computation, switch to manual axes
+-          mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++          mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+           set(mnu_itm_h,'checked','off');
+         else
+ %% Change the message and enable the Go! button
+@@ -256,7 +256,7 @@ function ps_data = switch_psarea(fig,cax,this_ver,ps_data)
+ % If we're in an ARPACK computation...
+         if strcmp(ps_data.comp,'ARPACK')==1,
+ %% If doing an ARPACK computation, switch to manual axes
+-          mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++          mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+           set(mnu_itm_h,'checked','off');
+           if this_ver<6,
+             set(fig,'CurrentAxes',cax);
+@@ -362,7 +362,7 @@ function ps_data = switch_psarea(fig,cax,this_ver,ps_data)
+ % If we're in an ARPACK computation...
+         if strcmp(ps_data.comp,'ARPACK')==1,
+ %% If doing an ARPACK computation, switch to manual axes
+-          mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++          mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+           set(mnu_itm_h,'checked','off');
+           the_ax = ps_data.zoom_list{ps_data.zoom_pos}.ax;
+           set_edit_text(fig,the_ax,ps_data.zoom_list{ps_data.zoom_pos}.levels, ...
+diff --git a/private/switch_pseudomode.m b/private/switch_pseudomode.m
+index 1ae9583..345cb1a 100644
+--- a/private/switch_pseudomode.m
++++ b/private/switch_pseudomode.m
+@@ -12,7 +12,7 @@ function ps_data = switch_pseudomode(fig,cax,ps_data,mtype)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % Get the current state of the Go button (for later
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   go_state = get(the_handle,'Enable');
+   set(the_handle,'Enable','off');
+ 
+@@ -42,7 +42,7 @@ function ps_data = switch_pseudomode(fig,cax,ps_data,mtype)
+   drawnow;
+ 
+ % Are we now using a direct method?
+-  direct_method = get(findobj(fig,'Tag','Direct'),'value');
++  direct_method = get(et_findtag(fig,'Direct'),'value');
+ 
+ % If we have a Schur decomposition, use that.
+   if direct_method & isfield(ps_data,'schur_matrix'),
+@@ -103,5 +103,5 @@ function ps_data = switch_pseudomode(fig,cax,ps_data,mtype)
+   ps_data.mode_markers{pmfig} = marker_info;
+ 
+ %% Reset the state of the Go button
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   set(the_handle,'Enable',go_state);
+diff --git a/private/switch_redraw.m b/private/switch_redraw.m
+index 3169419..665b5fd 100644
+--- a/private/switch_redraw.m
++++ b/private/switch_redraw.m
+@@ -17,7 +17,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+   disable_controls(fig);
+ 
+ %% If we're using direct methods or already have a valid computed projection
+-  if get(findobj(fig,'Tag','Direct'),'Value')==1 || (isfield(ps_data,'proj_valid') && ps_data.proj_valid),
++  if get(et_findtag(fig,'Direct'),'Value')==1 || (isfield(ps_data,'proj_valid') && ps_data.proj_valid),
+ 
+     ps_data = update_messagebar(fig,ps_data,38);
+ 
+@@ -28,7 +28,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+                                                                                          % mpe 
+    [n m] = size(ps_data.matrix);                                                         % mpe
+    plot_eigs = 0;                                                                        % mpe
+-   if (n==m)&&(get(findobj(fig,'Tag','Direct'),'Value')==1)&& ...                          % mpe
++   if (n==m)&&(get(et_findtag(fig,'Direct'),'Value')==1)&& ...                          % mpe
+          (~isfield(ps_data,'schur_matrix'))&&(~isfield(ps_data,'sparse_direct'))          % mpe
+ % Determine if sparse-direct or perform perform a Schur factorization                    % mpe
+       button = 'Convert to Full';                                                        % mpe
+@@ -66,10 +66,10 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+    end                                                                                   % mpe
+  
+ %% If there is nothing in the plot already (or there is the welcome text)
+-    if isempty(get(cax,'children')) || ~isempty(findobj(fig,'Tag','ETwelcome')) || plot_eigs,
++    if isempty(get(cax,'children')) || ~isempty(et_findtag(fig,'ETwelcome')) || plot_eigs,
+ %% Plot the eigenvalues. They are plotted to give the user something to look
+ %% at while the PS is being computed.
+-      mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
++      mnu_itm_h = et_findtag(fig,'DisplayEWS');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'on'),
+         if ps_data.ew_estimates==1, ew_col = 0*0.5*[1 0 1];
+@@ -117,7 +117,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+     opts.levels = exp_lev(ps_data.zoom_list{ps_data.zoom_pos}.levels);
+     opts.ax = ps_data.zoom_list{ps_data.zoom_pos}.ax;
+ %% Plot as black lines if 'Colour' is not selected:
+-    mnu_itm_h = findobj(fig,'Tag','Colour');
++    mnu_itm_h = et_findtag(fig,'Colour');
+     cur_state = get(mnu_itm_h,'checked');
+     if strcmp(cur_state,'on'),
+       colour = 1;
+@@ -131,7 +131,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+     else opts.re_calc_lev = 0; end;
+     opts.Aisreal = ps_data.AisReal;
+     opts.proj_lev = ps_data.zoom_list{ps_data.zoom_pos}.proj_lev;
+-    opts.scale_equal = get(findobj(fig,'Tag','ScaleEqual'),'Value');
++    opts.scale_equal = get(et_findtag(fig,'ScaleEqual'),'Value');
+     opts.axis_handle = cax;
+     opts.no_waitbar = ps_data.no_waitbar;
+     opts.fig = fig;
+@@ -246,7 +246,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+     [m,n] = size(ps_data.matrix);
+ 
+ % How many eigenvalues do we want?
+-    k = str2num(get(findobj(fig,'Tag','ARPACK_k'),'String'));
++    k = str2num(get(et_findtag(fig,'ARPACK_k'),'String'));
+ 
+ % Which ones are they?
+     which = ps_data.ARPACK_which;
+@@ -286,7 +286,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+     set(fig,'userdata',ps_data);
+ 
+ % Ensure we use auto axes to start with
+-    mnu_itm_h = findobj(fig,'Tag','ARPACK_auto_ax');
++    mnu_itm_h = et_findtag(fig,'ARPACK_auto_ax');
+     set(mnu_itm_h,'checked','on');
+ 
+ % Change the text on the button, but leave it dimmed
+@@ -330,7 +330,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+       ps_data = update_messagebar(fig,ps_data,'prev');
+       enable_controls(fig,ps_data);
+ % Don't allow user selection in the window
+-      the_handle = findobj(fig,'Tag','MainAxes');
++      the_handle = et_findtag(fig,'MainAxes');
+       set(the_handle,'HitTest','off');
+       set(fig,'WindowButtonDownFcn','');
+       return;
+@@ -347,7 +347,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+       ps_data = update_messagebar(fig,ps_data,'prev');
+       enable_controls(fig,ps_data);
+ % Don't allow user selection in the window
+-      the_handle = findobj(fig,'Tag','MainAxes');
++      the_handle = et_findtag(fig,'MainAxes');
+       set(the_handle,'HitTest','off');
+       set(fig,'WindowButtonDownFcn','');
+       return;
+@@ -369,7 +369,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+     proj_ps_data = get(fig,'userdata');
+ 
+ % Make sure field of values is off
+-    set(findobj(fig,'Tag','FieldOfVals'),'value',0);
++    set(et_findtag(fig,'FieldOfVals'),'value',0);
+     ps_data.show_fov = 0;
+ 
+ %% Now we want to work with the projected matrix (at least as far as
+@@ -435,11 +435,11 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+ 
+ function switch_ARPACK_opts(fig)
+ 
+-   the_handle = findobj(fig,'Tag','ChooseP'); 
++   the_handle = et_findtag(fig,'ChooseP'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','ChooseTol'); 
++   the_handle = et_findtag(fig,'ChooseTol'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','ChooseMaxit'); 
++   the_handle = et_findtag(fig,'ChooseMaxit'); 
+    set(the_handle,'Enable','off');
+-   the_handle = findobj(fig,'Tag','ChooseV0'); 
++   the_handle = et_findtag(fig,'ChooseV0'); 
+    set(the_handle,'Enable','off');
+diff --git a/private/switch_redrawcontour.m b/private/switch_redrawcontour.m
+index 4a0b2a4..7ae9c68 100644
+--- a/private/switch_redrawcontour.m
++++ b/private/switch_redrawcontour.m
+@@ -11,13 +11,13 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ 
+-    mnu_itm_h = findobj(fig,'Tag','DisplayPSA');
++    mnu_itm_h = et_findtag(fig,'DisplayPSA');
+     cur_state_psa = get(mnu_itm_h,'checked');
+-    mnu_itm_h = findobj(fig,'Tag','DisplayEWS');
++    mnu_itm_h = et_findtag(fig,'DisplayEWS');
+     cur_state_ews = get(mnu_itm_h,'checked');
+-    mnu_itm_h = findobj(fig,'Tag','DisplayImagA');
++    mnu_itm_h = et_findtag(fig,'DisplayImagA');
+     cur_state_imaga = get(mnu_itm_h,'checked');
+-    mnu_itm_h = findobj(fig,'Tag','DisplayUnitC');
++    mnu_itm_h = et_findtag(fig,'DisplayUnitC');
+     cur_state_unitc = get(mnu_itm_h,'checked');
+ 
+     if strcmp(cur_state_ews,'off') && strcmp(cur_state_psa,'off'),
+@@ -61,7 +61,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+       end;
+ 
+ %% Plot the grid, if it should be on:
+-      mnu_itm_h = findobj(fig,'Tag','ShowGrid');
++      mnu_itm_h = et_findtag(fig,'ShowGrid');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'on'),
+         [X,Y] = meshgrid(ps_data.zoom_list{ps_data.zoom_pos}.x, ...
+@@ -83,7 +83,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+           contour_levels = [contour_levels contour_levels];
+         end;
+ 
+-        mnu_itm_h = findobj(fig,'Tag','Colour');
++        mnu_itm_h = et_findtag(fig,'Colour');
+         cur_state = get(mnu_itm_h,'checked');
+         if strcmp(cur_state,'on'),
+           colour = 1;
+@@ -113,7 +113,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+ % EigTool 2.04 used MATLAB 6 "patch" objects.                          % mpe new
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% mpe new
+         if (this_ver>=7) & (length(contour_levels)>0),                 % mpe new
+-           mnu_itm_thick = findobj(fig,'Tag','ThickLines');            % mpe new 
++           mnu_itm_thick = et_findtag(fig,'ThickLines');            % mpe new 
+            cur_state_thicklines = get(mnu_itm_thick,'checked');        % mpe new
+            if strcmp(cur_state_thicklines,'on')                        % mpe new
+               set(con_hdl,'linewidth',2);                              % mpe new 
+@@ -198,7 +198,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+ 
+ 
+ %% Display the dimension, if it should be on:
+-      mnu_itm_h = findobj(fig,'Tag','ShowDimension');
++      mnu_itm_h = et_findtag(fig,'ShowDimension');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'on'),
+ %% Get the width and height of the axes
+diff --git a/private/switch_rvecresid.m b/private/switch_rvecresid.m
+index 60975c0..7c59132 100644
+--- a/private/switch_rvecresid.m
++++ b/private/switch_rvecresid.m
+@@ -12,9 +12,9 @@ function ps_data = switch_rvecresid(fig,cax,ps_data)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % Get the current state of the Go button (for later
+-  go_btn_hdl = findobj(fig,'Tag','RedrawPlot');
++  go_btn_hdl = et_findtag(fig,'RedrawPlot');
+   set(go_btn_hdl,'Enable','off');
+-  pause_btn_hdl = findobj(fig,'Tag','Pause');
++  pause_btn_hdl = et_findtag(fig,'Pause');
+   set(pause_btn_hdl,'Enable','off');
+   disable_controls(fig);
+ 
+@@ -25,7 +25,7 @@ function ps_data = switch_rvecresid(fig,cax,ps_data)
+   sel_pt = the_pt(1)+1i*the_pt(2);
+ 
+ % Get the Hessenberg + orthogonal matrices
+-  proj_data = get(findobj(fig,'Tag','EwCond'),'userdata');
++  proj_data = get(et_findtag(fig,'EwCond'),'userdata');
+   H =  proj_data.H;
+   thev =  proj_data.V;
+   [m,n] = size(H);
+@@ -101,6 +101,6 @@ function ps_data = switch_rvecresid(fig,cax,ps_data)
+ %% Reset the state of the Go and Pause buttons
+   set(go_btn_hdl,'Enable','on');
+   set(pause_btn_hdl,'Enable','on');
+-  go_btn_hdl = findobj(fig,'Tag','EwCond');
++  go_btn_hdl = et_findtag(fig,'EwCond');
+   set(go_btn_hdl,'Enable','on');
+   set(fig,'WindowButtonDownFcn','eigtool_switch_fn(''PsArea'');');
+diff --git a/private/switch_scaleequal.m b/private/switch_scaleequal.m
+index 07a88fc..3fa1757 100644
+--- a/private/switch_scaleequal.m
++++ b/private/switch_scaleequal.m
+@@ -21,7 +21,7 @@ function ps_data = switch_scaleequal(fig,cax,this_ver,ps_data)
+       cur_axis = axis(cax);
+     end;
+ 
+-    if get(findobj(fig,'Tag','ScaleEqual'),'Value')==1, %% Currently on equal scale
++    if get(et_findtag(fig,'ScaleEqual'),'Value')==1, %% Currently on equal scale
+       if this_ver<6,
+         axis equal;
+       else
+diff --git a/private/switch_showdimension.m b/private/switch_showdimension.m
+index 1a65a7f..b864105 100644
+--- a/private/switch_showdimension.m
++++ b/private/switch_showdimension.m
+@@ -11,7 +11,7 @@ function ps_data = switch_showdimension(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ShowDimension');
++      mnu_itm_h = et_findtag(fig,'ShowDimension');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+@@ -19,6 +19,6 @@ function ps_data = switch_showdimension(fig,cax,this_ver,ps_data)
+       else
+ %% The code for 'RedrawContour' should store the handle for the grid
+ %% in the userdata field for the menu item
+-        delete(findobj(fig,'Tag','DimText'));
++        delete(et_findtag(fig,'DimText'));
+         set(mnu_itm_h,'checked','off');
+       end;
+diff --git a/private/switch_showgrid.m b/private/switch_showgrid.m
+index ac64eb0..afb490c 100644
+--- a/private/switch_showgrid.m
++++ b/private/switch_showgrid.m
+@@ -11,7 +11,7 @@ function ps_data = switch_showgrid(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ShowGrid');
++      mnu_itm_h = et_findtag(fig,'ShowGrid');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+@@ -19,6 +19,6 @@ function ps_data = switch_showgrid(fig,cax,this_ver,ps_data)
+       else
+ %% The code for 'RedrawContour' should store the handle for the grid
+ %% in the userdata field for the menu item
+-        delete(findobj(fig,'Tag','GridText'));
++        delete(et_findtag(fig,'GridText'));
+         set(mnu_itm_h,'checked','off');
+       end;
+diff --git a/private/switch_thicklines.m b/private/switch_thicklines.m
+index 44d502c..1ee00cc 100644
+--- a/private/switch_thicklines.m
++++ b/private/switch_thicklines.m
+@@ -10,7 +10,7 @@ function ps_data = switch_thicklines(fig,cax,this_ver,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-      mnu_itm_h = findobj(fig,'Tag','ThickLines');
++      mnu_itm_h = et_findtag(fig,'ThickLines');
+       cur_state = get(mnu_itm_h,'checked');
+       if strcmp(cur_state,'off'),
+         set(mnu_itm_h,'checked','on');
+diff --git a/private/switch_transientbestlb.m b/private/switch_transientbestlb.m
+index 0858ac2..4abe484 100644
+--- a/private/switch_transientbestlb.m
++++ b/private/switch_transientbestlb.m
+@@ -18,7 +18,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+ %% so we can approximate pseudomodes for matrices from the Arnoldi factorisation)
+ 
+ % Get the current state of the Go button (for later
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   go_state = get(the_handle,'Enable');
+   set(the_handle,'Enable','off');
+ 
+@@ -48,7 +48,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+                    'Error...','modal');
+       waitfor(h);
+       enable_controls(fig,ps_data);
+-      the_handle = findobj(fig,'Tag','RedrawPlot');
++      the_handle = et_findtag(fig,'RedrawPlot');
+       set(the_handle,'Enable',go_state);
+       return;
+     end;
+@@ -83,7 +83,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+                    'Error...','modal');
+       waitfor(h);
+       enable_controls(fig,ps_data);
+-      the_handle = findobj(fig,'Tag','RedrawPlot');
++      the_handle = et_findtag(fig,'RedrawPlot');
+       set(the_handle,'Enable',go_state);
+       return;
+     end;
+@@ -116,5 +116,5 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+   ps_data.mode_markers{tfig} = marker_info;
+ 
+ %% Reset the state of the Go button
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   set(the_handle,'Enable',go_state);
+diff --git a/private/switch_transientbestlb_old.m b/private/switch_transientbestlb_old.m
+index b9cf740..17198ec 100644
+--- a/private/switch_transientbestlb_old.m
++++ b/private/switch_transientbestlb_old.m
+@@ -18,7 +18,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+ %% so we can approximate pseudomodes for matrices from the Arnoldi factorisation)
+ 
+ % Get the current state of the Go button (for later
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   go_state = get(the_handle,'Enable');
+   set(the_handle,'Enable','off');
+ 
+@@ -47,7 +47,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+                    'Error...','modal');
+       waitfor(h);
+       enable_controls(fig,ps_data);
+-      the_handle = findobj(fig,'Tag','RedrawPlot');
++      the_handle = et_findtag(fig,'RedrawPlot');
+       set(the_handle,'Enable',go_state);
+       return;
+     end;
+@@ -79,7 +79,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+                    'Error...','modal');
+       waitfor(h);
+       enable_controls(fig,ps_data);
+-      the_handle = findobj(fig,'Tag','RedrawPlot');
++      the_handle = et_findtag(fig,'RedrawPlot');
+       set(the_handle,'Enable',go_state);
+       return;
+     end;
+@@ -111,5 +111,5 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+   ps_data.mode_markers{tfig} = marker_info;
+ 
+ %% Reset the state of the Go button
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   set(the_handle,'Enable',go_state);
+diff --git a/private/switch_transientlb.m b/private/switch_transientlb.m
+index 126a16b..b5f89f4 100644
+--- a/private/switch_transientlb.m
++++ b/private/switch_transientlb.m
+@@ -18,7 +18,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+ %% so we can approximate pseudomodes for matrices from the Arnoldi factorisation)
+ 
+ % Get the current state of the Go button (for later
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   go_state = get(the_handle,'Enable');
+   set(the_handle,'Enable','off');
+ 
+@@ -44,7 +44,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+       if ax(2)<0,
+         enable_controls(fig,ps_data);
+ %% Reset the state of the Go button
+-        the_handle = findobj(fig,'Tag','RedrawPlot');
++        the_handle = et_findtag(fig,'RedrawPlot');
+         set(the_handle,'Enable',go_state);
+         ps_data = update_messagebar(fig,ps_data,'prev');
+         return;
+@@ -61,7 +61,7 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+       if abs(axpt1)<1 & abs(axpt1)<2 & abs(axpt1)<3 & abs(axpt4)<1,
+         enable_controls(fig,ps_data);
+ %% Reset the state of the Go button
+-        the_handle = findobj(fig,'Tag','RedrawPlot');
++        the_handle = et_findtag(fig,'RedrawPlot');
+         set(the_handle,'Enable',go_state);
+         ps_data = update_messagebar(fig,ps_data,'prev');
+         return;
+@@ -87,5 +87,5 @@ function ps_data = switch_transientbestlb(fig,cax,this_ver,ps_data)
+   ps_data.mode_markers{tfig} = marker_info;
+ 
+ %% Reset the state of the Go button
+-  the_handle = findobj(fig,'Tag','RedrawPlot');
++  the_handle = et_findtag(fig,'RedrawPlot');
+   set(the_handle,'Enable',go_state);
+diff --git a/private/switch_which.m b/private/switch_which.m
+index 0c1b698..b65d974 100644
+--- a/private/switch_which.m
++++ b/private/switch_which.m
+@@ -12,7 +12,7 @@ function ps_data = switch_which(fig,cax,this_ver,ps_data,set_only)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+ % Which ones are they?
+-    which_hdl = findobj(fig,'Tag','Which');
++    which_hdl = et_findtag(fig,'Which');
+     which_vals = get(which_hdl,'userdata');
+     which = which_vals{get(which_hdl,'Value')};
+ 
+@@ -22,7 +22,7 @@ function ps_data = switch_which(fig,cax,this_ver,ps_data,set_only)
+       waitfor(h);
+ % Revert back
+       prev = find(strcmp(which_vals,ps_data.ARPACK_which));
+-      set(findobj(fig,'Tag','Which'),'Value',prev);
++      set(et_findtag(fig,'Which'),'Value',prev);
+       return;
+      end;
+ 
+diff --git a/private/toggle_go_btn.m b/private/toggle_go_btn.m
+index 2637e62..7ad02a4 100644
+--- a/private/toggle_go_btn.m
++++ b/private/toggle_go_btn.m
+@@ -11,7 +11,7 @@ function ps_data = toggle_go_btn(fig,state,enable,ps_data)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+   
+-  h = findobj(fig,'Tag','RedrawPlot');
++  h = et_findtag(fig,'RedrawPlot');
+   str = get(h,'String');
+ 
+ %% If state is set one way or the other, use this to determine
+@@ -31,7 +31,7 @@ function ps_data = toggle_go_btn(fig,state,enable,ps_data)
+ 
+ 
+ %% What state is it currently in?
+-  the_messages = get(findobj(fig,'Tag','MessageFrame'),'UserData');
++  the_messages = get(et_findtag(fig,'MessageFrame'),'UserData');
+   if to_go==0, % Toggle to 'Stop!'
+     set(h,'BackgroundColor',[1 0.352291792379578 0.25431683106714]);
+     set(h,'Callback','eigtool_switch_fn(''STOP'');');
+diff --git a/private/toggle_mode_btn.m b/private/toggle_mode_btn.m
+index a5fab39..8077976 100644
+--- a/private/toggle_mode_btn.m
++++ b/private/toggle_mode_btn.m
+@@ -11,7 +11,7 @@ function toggle_mode_btn(fig,state,enable)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-  h = findobj(fig,'Tag','EwCond');
++  h = et_findtag(fig,'EwCond');
+   str = get(h,'String');
+ 
+ %% If state is set one way or the other, use this to determine
+@@ -31,7 +31,7 @@ function toggle_mode_btn(fig,state,enable)
+ 
+ 
+ %% What state is it currently in?
+-  the_messages = get(findobj(fig,'Tag','MessageFrame'),'UserData');
++  the_messages = get(et_findtag(fig,'MessageFrame'),'UserData');
+   if to_mode==0, % Toggle to 'RVec'
+     set(h,'Callback','eigtool_switch_fn(''RVecResid'');');
+     set(h,'TooltipString',the_messages{34});
+diff --git a/private/toggle_pause_btn.m b/private/toggle_pause_btn.m
+index fa75853..5ed2592 100644
+--- a/private/toggle_pause_btn.m
++++ b/private/toggle_pause_btn.m
+@@ -11,7 +11,7 @@ function toggle_pause_btn(fig,state,enable)
+ % EigTool is maintained on GitHub:  https://github.com/eigtool
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+-  h = findobj(fig,'Tag','Pause');
++  h = et_findtag(fig,'Pause');
+   str = get(h,'String');
+ 
+ %% If state is set one way or the other, use this to determine
+@@ -31,7 +31,7 @@ function toggle_pause_btn(fig,state,enable)
+ 
+ 
+ %% What state is it currently in?
+-  the_messages = get(findobj(fig,'Tag','MessageFrame'),'UserData');
++  the_messages = get(et_findtag(fig,'MessageFrame'),'UserData');
+   if to_go==0, % Toggle to Pause
+     set(h,'Callback','eigtool_switch_fn(''Pause'');');
+     set(h,'String','Pause');
+diff --git a/private/update_messagebar.m b/private/update_messagebar.m
+index a813fa4..2446170 100644
+--- a/private/update_messagebar.m
++++ b/private/update_messagebar.m
+@@ -28,8 +28,8 @@ function ps_data = update_messagebar(fig,ps_data,new_message,no_drawnow)
+ % Return the current message so it can be returned to later
+     ps_data.last_message = ps_data.current_message;
+ 
+-    text_handle = findobj(fig,'Tag','MessageText');
+-    msgs = get(findobj(fig,'Tag','MessageFrame'),'UserData');
++    text_handle = et_findtag(fig,'MessageText');
++    msgs = get(et_findtag(fig,'MessageFrame'),'UserData');
+ 
+ % Set the new message
+     ps_data.current_message = new_message;
+diff --git a/resize_et_colourbar.m b/resize_et_colourbar.m
+index f34ce70..0aa56fc 100644
+--- a/resize_et_colourbar.m
++++ b/resize_et_colourbar.m
+@@ -13,7 +13,7 @@ function resize_et_colourbar(fig)
+ 
+ 
+ % Find the colourbar and set its units to pixels
+-cb_axes = findobj(fig,'Tag','MyColourBar');
++cb_axes = et_findtag(fig,'MyColourBar');
+ cb_units = get(cb_axes,'units');
+ set(cb_axes,'units','pixels');
+ 

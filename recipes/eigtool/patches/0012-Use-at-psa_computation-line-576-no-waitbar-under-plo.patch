@@ -1,7 +1,7 @@
 From db07cc9cc0f484c031ca6ac190c828ecd817ad5e Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 04:57:37 +0000
-Subject: [PATCH 12/12] Use || at psa_computation line 576; no waitbar under
+Subject: [PATCH 12/13] Use || at psa_computation line 576; no waitbar under
  plotly
 
 The waitbar is a figure of its own, which the plotly toolkit would leave in

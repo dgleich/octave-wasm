@@ -1,7 +1,7 @@
 From 43f579bd88892726d7edc2aeb6d035932405ad83 Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:08:16 +0000
-Subject: [PATCH 02/12] Drop MATLAB 5 graphics properties that Octave lacks
+Subject: [PATCH 02/13] Drop MATLAB 5 graphics properties that Octave lacks
 
 DoubleBuffer, WarpToFill/WarpToFillMode and the plotedit promoteoverlay
 CreateFcn date from MATLAB 5 graphics; MATLAB 8.4+ ignores or rejects

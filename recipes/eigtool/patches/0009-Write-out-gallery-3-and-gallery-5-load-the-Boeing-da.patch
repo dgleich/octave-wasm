@@ -1,7 +1,7 @@
 From feabee519a3faf326e7025261dca317ccb980c5e Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:20:55 +0000
-Subject: [PATCH 09/12] Write out gallery(3) and gallery(5); load the Boeing
+Subject: [PATCH 09/13] Write out gallery(3) and gallery(5); load the Boeing
  data by path
 
 Octave's gallery has no numbered matrices, so give their entries. Loading

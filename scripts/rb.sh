@@ -17,6 +17,12 @@ OUT="$(mkdir -p "${RB_OUTPUT:-$W/output}" && cd "${RB_OUTPUT:-$W/output}" && pwd
 # rattler-build indexes it with the old size and hash, which micromamba then
 # rejects. Remove this recipe's previous packages and the indexes first; the
 # build regenerates the indexes from the files.
+# Every patch file must be applied: fail if recipe.yaml does not list one.
+for f in "$recipe"/patches/*.patch; do
+  [ -e "$f" ] || continue
+  grep -qF "patches/$(basename "$f")" "$recipe/recipe.yaml" \
+    || { echo "rb.sh: $f is not listed in $recipe/recipe.yaml" >&2; exit 1; }
+done
 name=$(grep -m1 -E '^\s+name:' "$recipe/recipe.yaml" | awk '{print $2}')
 rm -f "$OUT"/*/"$name"-[0-9]*.tar.bz2 "$OUT"/*/repodata.json
 cd "$G/ef-recipes"

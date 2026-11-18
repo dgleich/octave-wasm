@@ -1,7 +1,7 @@
 From 7498e4003175e8628813ed216692a99be48852c1 Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:09:02 +0000
-Subject: [PATCH 04/12] Pass uicontrol strings as text and spell out
+Subject: [PATCH 04/13] Pass uicontrol strings as text and spell out
  radiobutton
 
 MATLAB converts a number given as a uicontrol String to text, Octave

@@ -24,6 +24,8 @@ source:
   - patches/0009-Write-out-gallery-3-and-gallery-5-load-the-Boeing-da.patch
   - patches/0010-Use-and-in-more-conditions-Octave-flags.patch
   - patches/0011-Draw-the-printable-plot-where-the-toolkit-cannot-sho.patch
+  - patches/0012-Use-at-psa_computation-line-576-no-waitbar-under-plo.patch
+  - patches/0013-Look-up-GUI-objects-by-Tag-without-reading-all-their.patch
 
 build:
   number: 0
