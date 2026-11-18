@@ -23,8 +23,12 @@ for f in "$recipe"/patches/*.patch; do
   grep -qF "patches/$(basename "$f")" "$recipe/recipe.yaml" \
     || { echo "rb.sh: $f is not listed in $recipe/recipe.yaml" >&2; exit 1; }
 done
-name=$(grep -m1 -E '^\s+name:' "$recipe/recipe.yaml" | awk '{print $2}')
-rm -f "$OUT"/*/"$name"-[0-9]*.tar.bz2 "$OUT"/*/repodata.json
+# A multi-output recipe (lapack: libblas, libcblas, liblapack) names each
+# package; every literal name: in recipe.yaml is a package or the context name.
+for name in $(grep -E '^\s+name:' "$recipe/recipe.yaml" | awk '{print $2}' | grep -v '\$'); do
+  rm -f "$OUT"/*/"$name"-[0-9]*.tar.bz2
+done
+rm -f "$OUT"/*/repodata.json
 cd "$G/ef-recipes"
 exec "$RB" build \
     --package-format tar-bz2 \
