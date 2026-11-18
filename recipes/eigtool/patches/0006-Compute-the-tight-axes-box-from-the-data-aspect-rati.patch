@@ -1,7 +1,7 @@
 From 46e327194e3ac115d7aa8d28df55a03d3d10262b Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:10:12 +0000
-Subject: [PATCH 6/9] Compute the tight axes box from the data aspect ratio
+Subject: [PATCH 06/12] Compute the tight axes box from the data aspect ratio
 
 tight_axis_box found the plot box by setting the figure CurrentPoint and
 reading the axes CurrentPoint back. CurrentPoint is read-only in Octave.

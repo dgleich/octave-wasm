@@ -1,0 +1,16 @@
+--- a/libinterp/corefcn/graphics.cc
++++ b/libinterp/corefcn/graphics.cc
+@@ -893,6 +893,13 @@
+ convert_position (const Matrix& pos, const caseless_str& from_units,
+                   const caseless_str& to_units, const Matrix& parent_dim)
+ {
++  // A position may be empty, e.g. the extent of a uicontrol when the
++  // graphics toolkit cannot measure text (the base toolkit's
++  // get_text_extent returns []).  Everything below writes elements 0-2 of
++  // RETVAL, which would be out of bounds.
++  if (pos.isempty ())
++    return pos;
++
+   Matrix retval (1, pos.numel (), 0.0);
+   double res = 0;
+   bool is_rectangle = (pos.numel () == 4);

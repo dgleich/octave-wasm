@@ -1,0 +1,33 @@
+From 67bb26783a133922a04694e81e34e6fc7990c310 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 04:26:13 +0000
+Subject: [PATCH 11/12] Draw the printable plot where the toolkit cannot show
+ the GUI
+
+Octave's plotly toolkit (JupyterLite) renders axes but not uicontrols or
+menus. There eigtool(A, opts) now behaves as with opts.print_plot = 1, so
+scripts written for the GUI, like the Pseudospectra Gateway gallery,
+draw their figure unchanged.
+---
+ eigtool.m | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/eigtool.m b/eigtool.m
+index f481ab7..b8ef983 100644
+--- a/eigtool.m
++++ b/eigtool.m
+@@ -188,6 +188,14 @@ function varargout = eigtool(varargin)
+ %% Create an options data structure in case we don't have one...
+   if ~exist('opts','var'), opts.dummy = 1; end;
+ 
++%% GNU Octave's plotly graphics toolkit (JupyterLite) draws axes but not
++%% uicontrols or menus, so the GUI cannot be shown there: produce the
++%% printable plot instead, unless no graphics were requested.
++  if exist('OCTAVE_VERSION','builtin') && strcmp(graphics_toolkit(),'plotly') ...
++     && ~(isfield(opts,'no_graphics') && opts.no_graphics==1),
++    opts.print_plot = 1;
++  end;
++
+ %% If the first argument is a string, assume it is
+ %% a data file and setup the printable matrix and finish
+   if nargin>0 & exist('data_file','var'),

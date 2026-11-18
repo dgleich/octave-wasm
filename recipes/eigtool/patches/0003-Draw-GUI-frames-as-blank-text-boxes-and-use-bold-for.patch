@@ -1,7 +1,8 @@
 From bc0f47dc4cb282d822671a056f956a723851fb3a Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:08:42 +0000
-Subject: [PATCH 3/9] Draw GUI frames as blank text boxes and use bold for demi
+Subject: [PATCH 03/12] Draw GUI frames as blank text boxes and use bold for
+ demi
 
 Octave has no 'frame' uicontrol style; EigTool's frames are blank
 background boxes, which a 'text' control with an empty string draws in

@@ -22,7 +22,7 @@ index cb53341..cd4b449 100644
  
  void register_all(octave::interpreter& interpreter);
 diff --git a/src/tk_plotly.cpp b/src/tk_plotly.cpp
-index ba4d529..0bbc3f6 100644
+index ba4d529..a3fdba7 100644
 --- a/src/tk_plotly.cpp
 +++ b/src/tk_plotly.cpp
 @@ -53,7 +53,10 @@ bool plotly_graphics_toolkit::initialize(octave::graphics_object const& go)
@@ -54,18 +54,27 @@ index ba4d529..0bbc3f6 100644
      nl::json plot, output;
  
      // Setting margins to 0 because octave positions its axes considering
-@@ -93,6 +104,10 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+@@ -93,6 +104,19 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
      // Background color
      plot["layout"]["plot_bgcolor"] = "rgba(0,0,0,0)";
  
 +    // A figure without axes still needs a (empty) data array: plotly reads
-+    // data.length and fails when it is missing.
++    // data.length and fails when it is missing. It is drawn blank, not with
++    // plotly's default axes.
 +    plot["data"] = nl::json::array();
++    bool hasAxes = false;
++    for (auto c : children(go))
++      hasAxes = hasAxes || c.isa("axes");
++    if (!hasAxes)
++    {
++      plot["layout"]["xaxis"]["visible"] = false;
++      plot["layout"]["yaxis"]["visible"] = false;
++    }
 +
      // Figures contain axes and hggroups (not implemented for now) as children
      for (auto ax : children(go))
        if (ax.isa("axes"))
-@@ -112,6 +127,18 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+@@ -112,6 +136,18 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
          auto& zlabelProperties = dynamic_cast<octave::text::properties&>(zlabel.get_properties());
  
          Matrix axisPosition = axisProperties.get_position().matrix_value();
@@ -84,7 +93,18 @@ index ba4d529..0bbc3f6 100644
          std::string axNumber = getObjectNumber(ax, ids);
  
          bool isLegend = !ax.get("tag").isempty() && ax.get("tag").string_value() == "legend";
-@@ -629,6 +656,7 @@ void plotly_graphics_toolkit::show_figure(octave::graphics_object const& go) con
+@@ -623,12 +659,18 @@ void plotly_graphics_toolkit::show_figure(octave::graphics_object const& go) con
+   // in the display_data request for subsequent updates of the plot
+   std::string id = getPlotStream<std::string>(go);
+ 
++  // Octave also calls show_figure to raise an existing figure (figure(h));
++  // a figure already displayed in the notebook keeps its one output.
++  if (m_shown.count(id) > 0)
++    return;
++
+   // Display an empty figure (this is equivalent to the action of creating)
+   // a window, and prepares a display with the correct display_id for
+   // future updates
    xeus::get_interpreter().display_data(
      nl::json(nl::json::value_t::object), nl::json(nl::json::value_t::object), {{"display_id", id}}
    );
@@ -92,7 +112,7 @@ index ba4d529..0bbc3f6 100644
  }
  
  std::string plotly_graphics_toolkit::getObjectNumber(
-@@ -958,7 +986,7 @@ void plotly_graphics_toolkit::line(
+@@ -958,7 +1000,7 @@ void plotly_graphics_toolkit::line(
  ) const
  {
    line["type"] = type;

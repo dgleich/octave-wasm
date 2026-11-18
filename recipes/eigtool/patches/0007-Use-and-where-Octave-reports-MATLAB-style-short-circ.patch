@@ -1,7 +1,7 @@
 From 230fa0ba986105054da043b8c3f44b0227d8e5c0 Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:20:55 +0000
-Subject: [PATCH 7/9] Use || and && where Octave reports MATLAB-style
+Subject: [PATCH 07/12] Use || and && where Octave reports MATLAB-style
  short-circuiting
 
 In if/while conditions MATLAB lets | and & short-circuit, and EigTool's

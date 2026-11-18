@@ -1,0 +1,146 @@
+From a0089eccf11817537184a87522459f1db83aebd7 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 04:25:30 +0000
+Subject: [PATCH 10/12] Use || and && in more conditions Octave flags
+
+Statements reported by the full run of EigTool's dense demos and in the
+browser (where the preferences are created on the first call), rewritten
+with recipes/eigtool/short_circuit.py. In set_eigtool_prefs every
+preference line has the same scalar condition, so all are rewritten.
+---
+ private/psa_computation.m      |  2 +-
+ private/recalc_lev.m           |  2 +-
+ private/switch_redraw.m        |  2 +-
+ private/switch_redrawcontour.m |  2 +-
+ set_eigtool_prefs.m            | 60 +++++++++++++++++-----------------
+ 5 files changed, 34 insertions(+), 34 deletions(-)
+
+diff --git a/private/psa_computation.m b/private/psa_computation.m
+index b488c3a..4633236 100644
+--- a/private/psa_computation.m
++++ b/private/psa_computation.m
+@@ -185,7 +185,7 @@ else % We ARE on scale equal, want fewer gridpoints in the shorter axis
+   end;
+ end;
+ 
+-if (Aisreal & ax(4)>0 & ax(3)<0)
++if (Aisreal && ax(4)>0 && ax(3)<0)
+ %% shift_axes makes sure that the grid points mirror above and below axis
+    [y, num_mirror_pts] = shift_axes(ax,y_npts);
+ else %% Matrix is not real or axes don't span 0
+diff --git a/private/recalc_lev.m b/private/recalc_lev.m
+index b81cd98..a531a10 100644
+--- a/private/recalc_lev.m
++++ b/private/recalc_lev.m
+@@ -95,7 +95,7 @@ function [levels,err] = recalc_lev(sigmin,ax)
+ %% Only want to have a stepsize other than 0.1, 0.2, 0.5
+       if stepsize==0.3, stepsize=0.2;end;
+       if stepsize==0.4, stepsize=0.5;end;
+-      if stepsize>=0.6 & stepsize <=0.8, stepsize=0.5;end;
++      if stepsize>=0.6 && stepsize <=0.8, stepsize=0.5;end;
+       if stepsize>=0.9, stepsize=1; end;
+     end;
+ 
+diff --git a/private/switch_redraw.m b/private/switch_redraw.m
+index 2480925..3169419 100644
+--- a/private/switch_redraw.m
++++ b/private/switch_redraw.m
+@@ -170,7 +170,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+ 
+ %% Check to see whether some projection has happened
+      [om,on] = size(output_mtx);
+-     if om~=ss(1) | on~=ss(2),
++     if om~=ss(1) || on~=ss(2),
+ 
+ %% Store the projected matrix and data used in the projection, point working
+ %% matrix to this one
+diff --git a/private/switch_redrawcontour.m b/private/switch_redrawcontour.m
+index c11d09e..4a0b2a4 100644
+--- a/private/switch_redrawcontour.m
++++ b/private/switch_redrawcontour.m
+@@ -210,7 +210,7 @@ function ps_data = switch_redrawcontour(fig,cax,this_ver,ps_data)
+         N = ps_data.zoom_list{ps_data.zoom_pos}.dims(2);
+         [im,in] = size(ps_data.input_matrix);
+ % If no projection has taken place
+-        if im==M & in==N,
++        if im==M && in==N,
+           if M==N,
+             the_str = ['dim = ',num2str(M)];
+           else
+diff --git a/set_eigtool_prefs.m b/set_eigtool_prefs.m
+index fcdcfcd..074fd05 100644
+--- a/set_eigtool_prefs.m
++++ b/set_eigtool_prefs.m
+@@ -36,42 +36,42 @@ function set_eigtool_prefs(op)
+ %% already exist
+ 
+ % Create a smaller Figure for laptop users
+-  if def | ~ispref('EigTool','SMALL_GUI'), setpref('EigTool','SMALL_GUI',0); end;
++  if def || ~ispref('EigTool','SMALL_GUI'), setpref('EigTool','SMALL_GUI',0); end;
+ 
+ % Colourmap
+-  if def | ~ispref('EigTool',''), setpref('EigTool','colormap',eigtool_colourmap); end;
++  if def || ~ispref('EigTool',''), setpref('EigTool','colormap',eigtool_colourmap); end;
+ 
+ % EigTool options defaults
+-  if def | ~ispref('EigTool','levels_default'), setpref('EigTool','levels_default','auto'); end;
+-  if def | ~ispref('EigTool','ax_default'), setpref('EigTool','ax_default','auto'); end;
+-  if def | ~ispref('EigTool','proj_lev_default'), setpref('EigTool','proj_lev_default',Inf); end;
+-  if def | ~ispref('EigTool','colour_default'), setpref('EigTool','colour_default',1); end;
+-  if def | ~ispref('EigTool','thick_lines_default'), setpref('EigTool','thick_lines_default',1); end;
+-  if def | ~ispref('EigTool','scale_equal_default'), setpref('EigTool','scale_equal_default',1); end;
+-  if def | ~ispref('EigTool','print_plot_default'), setpref('EigTool','print_plot_default',0); end;
+-  if def | ~ispref('EigTool','no_graphics_default'), setpref('EigTool','no_graphics_default',0); end;
+-  if def | ~ispref('EigTool','no_waitbar_default'), setpref('EigTool','no_waitbar_default',0); end;
++  if def || ~ispref('EigTool','levels_default'), setpref('EigTool','levels_default','auto'); end;
++  if def || ~ispref('EigTool','ax_default'), setpref('EigTool','ax_default','auto'); end;
++  if def || ~ispref('EigTool','proj_lev_default'), setpref('EigTool','proj_lev_default',Inf); end;
++  if def || ~ispref('EigTool','colour_default'), setpref('EigTool','colour_default',1); end;
++  if def || ~ispref('EigTool','thick_lines_default'), setpref('EigTool','thick_lines_default',1); end;
++  if def || ~ispref('EigTool','scale_equal_default'), setpref('EigTool','scale_equal_default',1); end;
++  if def || ~ispref('EigTool','print_plot_default'), setpref('EigTool','print_plot_default',0); end;
++  if def || ~ispref('EigTool','no_graphics_default'), setpref('EigTool','no_graphics_default',0); end;
++  if def || ~ispref('EigTool','no_waitbar_default'), setpref('EigTool','no_waitbar_default',0); end;
+ %  if def | ~ispref('EigTool','ews_default'), setpref('EigTool','ews_default',[]); end;
+-  if def | ~ispref('EigTool','dim_default'), setpref('EigTool','dim_default',1); end;
+-  if def | ~ispref('EigTool','grid_default'), setpref('EigTool','grid_default',0); end;
+-  if def | ~ispref('EigTool','assign_output_default'), setpref('EigTool','assign_output_default',0); end;
+-  if def | ~ispref('EigTool','fov_default'), setpref('EigTool','fov_default',0); end;
+-  if def | ~ispref('EigTool','unitary_mtx_default'), setpref('EigTool','unitary_mtx_default',1); end;
+-  if def | ~ispref('EigTool','no_ews_default'), setpref('EigTool','no_ews_default',0); end;
+-  if def | ~ispref('EigTool','no_psa_default'), setpref('EigTool','no_psa_default',0); end;
+-  if def | ~ispref('EigTool','imag_axis_default'), setpref('EigTool','imag_axis_default',0); end;
+-  if def | ~ispref('EigTool','unit_circle_default'), setpref('EigTool','unit_circle_default',0); end;
+-  if def | ~ispref('EigTool','colourbar_default'), setpref('EigTool','colourbar_default',1); end;
+-  if def | ~ispref('EigTool','disp_pts_default'), setpref('EigTool','disp_pts_default','on'); end;
++  if def || ~ispref('EigTool','dim_default'), setpref('EigTool','dim_default',1); end;
++  if def || ~ispref('EigTool','grid_default'), setpref('EigTool','grid_default',0); end;
++  if def || ~ispref('EigTool','assign_output_default'), setpref('EigTool','assign_output_default',0); end;
++  if def || ~ispref('EigTool','fov_default'), setpref('EigTool','fov_default',0); end;
++  if def || ~ispref('EigTool','unitary_mtx_default'), setpref('EigTool','unitary_mtx_default',1); end;
++  if def || ~ispref('EigTool','no_ews_default'), setpref('EigTool','no_ews_default',0); end;
++  if def || ~ispref('EigTool','no_psa_default'), setpref('EigTool','no_psa_default',0); end;
++  if def || ~ispref('EigTool','imag_axis_default'), setpref('EigTool','imag_axis_default',0); end;
++  if def || ~ispref('EigTool','unit_circle_default'), setpref('EigTool','unit_circle_default',0); end;
++  if def || ~ispref('EigTool','colourbar_default'), setpref('EigTool','colourbar_default',1); end;
++  if def || ~ispref('EigTool','disp_pts_default'), setpref('EigTool','disp_pts_default','on'); end;
+ 
+ % EigTool eigs options defaults
+-  if def | ~ispref('EigTool','p_default'), setpref('EigTool','p_default','auto'); end;
+-  if def | ~ispref('EigTool','tol_default'), setpref('EigTool','tol_default','auto'); end;
+-  if def | ~ispref('EigTool','v0_default'), setpref('EigTool','v0_default','auto'); end;
+-  if def | ~ispref('EigTool','which_default'), setpref('EigTool','which_default','LM'); end;
+-  if def | ~ispref('EigTool','maxit_default'), setpref('EigTool','maxit_default','auto'); end;
+-  if def | ~ispref('EigTool','direct_default'), setpref('EigTool','direct_default','auto'); end;
++  if def || ~ispref('EigTool','p_default'), setpref('EigTool','p_default','auto'); end;
++  if def || ~ispref('EigTool','tol_default'), setpref('EigTool','tol_default','auto'); end;
++  if def || ~ispref('EigTool','v0_default'), setpref('EigTool','v0_default','auto'); end;
++  if def || ~ispref('EigTool','which_default'), setpref('EigTool','which_default','LM'); end;
++  if def || ~ispref('EigTool','maxit_default'), setpref('EigTool','maxit_default','auto'); end;
++  if def || ~ispref('EigTool','direct_default'), setpref('EigTool','direct_default','auto'); end;
+ 
+ % Other defaults
+-  if def | ~ispref('EigTool','print_ew_size'), setpref('EigTool','print_ew_size',16); end;
+-  if def | ~ispref('EigTool','usage_count'), setpref('EigTool','usage_count',0); end;
++  if def || ~ispref('EigTool','print_ew_size'), setpref('EigTool','print_ew_size',16); end;
++  if def || ~ispref('EigTool','usage_count'), setpref('EigTool','usage_count',0); end;

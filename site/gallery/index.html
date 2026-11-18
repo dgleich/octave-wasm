@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pseudospectra gallery</title>
+<style>
+  :root { --fg:#1d1d1f; --bg:#fbfbf8; --muted:#666; --code-bg:#f1f0ea; --accent:#2d5d8a; --rule:#ddd; }
+  body { font: 17px/1.55 Georgia, serif; color: var(--fg); background: var(--bg); max-width: 52rem; margin: 2rem auto; padding: 0 16px; }
+  h1 { font-weight: normal; margin-bottom: .3rem; }
+  h2 { font-weight: normal; font-size: 1.35rem; margin: 2.6rem 0 .4rem; border-top: 1px solid var(--rule); padding-top: 1.4rem; }
+  a { color: var(--accent); }
+  .note { font-size: .92rem; color: var(--muted); }
+  textarea { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monospace, Menlo, monospace; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 4px; padding: .7rem; }
+  button { font: 15px system-ui, sans-serif; background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .4rem 1rem; cursor: pointer; }
+  .status { font: 13px system-ui, sans-serif; color: var(--muted); margin-left: .6rem; }
+  iframe { width: 100%; height: 40rem; border: 1px solid var(--rule); border-radius: 4px; margin-top: .6rem; background: #fff; }
+</style>
+</head>
+<body>
+<h1>Pseudospectra gallery</h1>
+<p>These are the eight examples on the front page of the <a href="https://www.cs.ox.ac.uk/pseudospectra/">Pseudospectra Gateway</a> by Mark Embree and Nick Trefethen. Each runs the Gateway's own code with <a href="https://github.com/eigtool/eigtool">EigTool</a> (Thomas G. Wright, Oxford, 2002), here in GNU Octave compiled to WebAssembly, inside this page. EigTool's interactive window needs a desktop, so in the browser it draws its printable plot: the boundaries of the &epsilon;-pseudospectra for the levels log<sub>10</sub>&nbsp;&epsilon; on the colour bar, and the eigenvalues as dots.</p>
+<p class="note">Each Run starts Octave afresh (a few seconds), then EigTool computes the smallest singular value of <i>zI</i>&nbsp;&minus;&nbsp;<i>A</i> on a grid, which takes from several seconds to a minute. The code can be edited, for example to change the matrix dimension or <code>opts.npts</code>, the number of grid points. The examples that use spectral discretizations first define <code>cheb</code>, the Chebyshev differentiation matrix from Trefethen's <i>Spectral Methods in MATLAB</i> (SIAM, 2000), exactly as the Gateway's <code>cheb.m</code>.</p>
+
+<div class="example" data-page="randense">
+<h2>Dense random matrix</h2>
+<p>A random matrix of dimension 200 whose entries are independent normal samples with mean 0 and variance 1/<i>N</i>. The eigenvalues fill the unit disk, and the pseudospectra are much larger than a normal matrix's would be. First illustrated in Trefethen, "Pseudospectra of matrices" (1992).</p>
+<textarea rows="7" spellcheck="false">N = 200;
+A = randn(N)/sqrt(N);
+opts.npts = 20;
+opts.ax = [-1.5 1.5 -1.5 1.5];
+opts.levels = [-4:-1];
+eigtool(A, opts)</textarea>
+</div>
+
+<div class="example" data-page="randand">
+<h2>Non-Hermitian Anderson model</h2>
+<p>A tridiagonal matrix with e<sup>0.4</sup> above the diagonal, e<sup>&minus;0.4</sup> below it, and random diagonal entries uniform on [&minus;1.5,&nbsp;1.5], the model of Hatano and Nelson (1996). The Gateway's picture uses <i>N</i>&nbsp;=&nbsp;1000.</p>
+<textarea rows="10" spellcheck="false">N = 100;
+g = 0.4;
+A = exp(-g)*diag(ones(N-1,1),-1) + ...
+      diag(3*rand(N,1)-1.5) + ...
+      exp(g)*diag(ones(N-1,1),1);
+opts.npts = 20;
+opts.ax = [-4 4 -1.5 1.5];
+opts.levels = [-11:-1];
+eigtool(A, opts)</textarea>
+</div>
+
+<div class="example" data-page="snail">
+<h2>Toeplitz matrix with a piecewise continuous symbol</h2>
+<p>A Toeplitz matrix whose symbol has a jump, studied by Basor and Morrison (1994). The pseudospectra of the finite matrices converge to those of the infinite Toeplitz operator, but slowly for symbols like this one. The Gateway's picture uses <i>N</i>&nbsp;=&nbsp;250.</p>
+<textarea rows="8" spellcheck="false">N = 50;
+r = -i./[1:N]; c = [-i pi i./[1:N-2]];
+T = toeplitz(c,r);
+opts.npts = 50;
+opts.ax = [-4 7 -6 3];
+opts.levels = [-5:-1];
+eigtool(T, opts)</textarea>
+</div>
+
+<div class="example" data-page="specdiff" data-cheb>
+<h2>Spectral approximation of the first derivative</h2>
+<p>The Chebyshev spectral discretization of d/d<i>x</i> on [&minus;1,&nbsp;1] with <i>u</i>(1)&nbsp;=&nbsp;0. The operator's pseudospectra are half-planes, which the straight right-hand edges of the curves already suggest at this small dimension.</p>
+<textarea rows="7" spellcheck="false">[D,x] = cheb(18);       % cheb.m from Trefethen's "Spectral Methods in MATLAB"
+A = D(2:end,2:end);
+opts.npts=50;
+opts.ax = [-60 10 -35 35];
+opts.levels = -6:0;
+eigtool(A,opts)</textarea>
+</div>
+
+<div class="example" data-page="convdiff" data-cheb>
+<h2>Convection-diffusion operator</h2>
+<p>A Chebyshev discretization of <i>u</i>&Prime;&nbsp;+&nbsp;<i>u</i>&prime; on [0,&nbsp;80] with zero boundary values. The operator's pseudospectra are bounded by curves shaped like parabolas, as the right part of the picture shows (Reddy and Trefethen, 1994).</p>
+<textarea rows="8" spellcheck="false">[D,x] = cheb(40);    % cheb.m from Trefethen's "Spectral Methods in MATLAB"
+A = D^2/1600 + D/40;
+A = A(2:end-1,2:end-1);
+opts.npts=50;
+opts.ax = [-3.75 0.25 -1.25 1.25];
+opts.levels = -10:-1;
+eigtool(A,opts)</textarea>
+</div>
+
+<div class="example" data-page="orrsomm" data-cheb>
+<h2>Orr-Sommerfeld operator</h2>
+<p>A spectral discretization of the Orr-Sommerfeld operator for plane Poiseuille flow at Reynolds number 5772, of dimension 99. Many eigenvalues of the discretization are spurious and lie far outside the plot, so EigTool projects onto the eigenvalues near it (<code>opts.proj_lev</code>). Pseudospectra of this operator were first studied by Reddy, Schmid and Henningson (1993).</p>
+<textarea rows="16" spellcheck="false">R = 5772;
+N = 100;
+[D,x] = cheb(N);     % cheb.m from Trefethen's "Spectral Methods in MATLAB"
+D2 = D^2; D2 = D2(2:N,2:N);
+S = diag([0; 1 ./(1-x(2:N).^2); 0]);
+D4 = (diag(1-x.^2)*D^4 - 8*diag(x)*D^3 - 12*D^2)*S;
+D4 = D4(2:N,2:N);
+I = eye(N-1);
+A = (D4-2*D2+I)/R - 2i*I - 1i*diag(1-x(2:N).^2)*(D2-I);
+B = D2-I;
+C = B\A;
+opts.npts=50;
+opts.ax = [-1 .2 -1.05 0];
+opts.levels = -10:.5:-2;
+opts.proj_lev = 1;
+eigtool(C,opts)</textarea>
+</div>
+
+<div class="example" data-page="davahosc" data-cheb>
+<h2>Davies' anharmonic oscillator</h2>
+<p>A spectral discretization of &minus;<i>u</i><sub><i>xx</i></sub>&nbsp;+&nbsp;(1+3i)&nbsp;<i>x</i><sup>2</sup><i>u</i>, projected onto the eigenvalues near the plotted region. The resolvent norm grows rapidly along the direction of the eigenvalues. First studied by E.&nbsp;B. Davies (1999, 2000).</p>
+<textarea rows="10" spellcheck="false">N = 70;
+[D,x] = cheb(N); % cheb.m from Trefethen's "Spectral Methods in MATLAB"
+x = x(2:N);
+L = 6; x = L*x; D = D/L;                   % rescale to [-L,L]
+A = -D^2; A = A(2:N,2:N) + (1+3i)*diag(x.^2);
+opts.npts=50;
+opts.ax = [0 50 0 40];
+opts.levels = -10:.5:0;
+opts.proj_lev = .7;
+eigtool(A,opts)</textarea>
+</div>
+
+<div class="example" data-page="landau">
+<h2>Landau's laser integral equation</h2>
+<p>A Gauss-Legendre discretization of the integral operator of a laser cavity with Fresnel number <i>F</i>, one of the earliest applications of pseudospectra (Landau, 1977), compressed to the invariant subspace of its eigenvalues of modulus above 0.01. The Gateway's picture uses <i>F</i>&nbsp;=&nbsp;64 and <i>N</i>&nbsp;=&nbsp;600.</p>
+<textarea rows="16" spellcheck="false">F = 12; N = 120;
+
+% calculate nodes and weights for Gaussian quadrature
+beta = 0.5*(1-(2*[1:N-1]).^(-2)).^(-0.5);
+T = diag(beta,1) + diag(beta,-1);
+[V D] = eig(T); [nodes index] = sort(diag(D));
+weights = zeros(N,1); weights([1:N]) = (2*V(1,index).^2);
+
+% Construct matrix B
+B = zeros(N,N);
+for k=1:N
+  B(k,:)= weights(:)'* sqrt(1i*F).*exp(-1i*pi*F*(nodes(k) - nodes(:)').^2);
+end
+
+% Weight matrix with Gaussian quadrature weights
+w = sqrt(weights);
+for j=1:N, B(:,j) = w.*B(:,j)/w(j); end
+clear D T V beta index j k nodes w weights
+
+% Compute Schur form and compress to interesting subspace:
+[U,T] = schur(B); eigB = diag(T);
+select = find(abs(eigB)>.01);
+n = length(select);
+for i = 1:n
+  for k = select(i)-1:-1:i
+    G([2 1],[2 1]) = planerot([T(k,k+1) T(k,k)-T(k+1,k+1)]')';
+    J = k:k+1; T(:,J) = T(:,J)*G; T(J,:) = G'*T(J,:);
+  end
+end
+T = triu(T(1:n,1:n));
+
+opts.npts=50;
+opts.ax = [-1 1.2 -.9 1.1];
+opts.levels = -6:.5:-1;
+eigtool(T,opts)</textarea>
+</div>
+
+<p class="note" style="margin-top:3rem">Pseudospectra, EigTool and these examples: <a href="https://www.cs.ox.ac.uk/pseudospectra/">Pseudospectra Gateway</a>; L.&nbsp;N. Trefethen and M. Embree, <i>Spectra and Pseudospectra</i>, Princeton University Press, 2005. EigTool is copyright the University of Oxford and the EigTool developers (BSD license); the Octave port's changes are listed in this site's sources.</p>
+
+<script>
+// Trefethen's cheb.m (Spectral Methods in MATLAB, 2000), as distributed with
+// the Gateway's examples; defined ahead of the examples that call it.
+const CHEB = `function [D,x] = cheb(N)
+  if N==0, D=0; x=1; return, end
+  x = cos(pi*(0:N)/N)';
+  c = [2; ones(N-1,1); 2].*(-1).^(0:N)';
+  X = repmat(x,1,N+1);
+  dX = X-X';
+  D  = (c*(1./c)')./(dX+(eye(N+1)));      % off-diagonal entries
+  D  = D - diag(sum(D'));                 % diagonal entries
+end
+`;
+// Each example opens its own JupyterLite REPL in an iframe with the code
+// preloaded (the REPL's `code` URL parameter). The iframe is same-origin, so
+// the page can report the time to the first figure and scroll the console
+// to the top once its output stops changing.
+const REPL = '../repl/index.html';
+for (const block of document.querySelectorAll('.example')) {
+  const button = document.createElement('button');
+  button.textContent = 'Run';
+  const status = document.createElement('span');
+  status.className = 'status';
+  const link = document.createElement('a');
+  link.href = `https://www.cs.ox.ac.uk/pseudospectra/thumbnails/${block.dataset.page}.html`;
+  link.textContent = 'the Gateway page';
+  const bar = document.createElement('div');
+  bar.append(button, status);
+  const src = document.createElement('p');
+  src.className = 'note';
+  src.append('Code and original picture: ', link, '.');
+  block.querySelector('textarea').after(bar);
+  block.querySelector('p').after(src);
+  button.addEventListener('click', () => {
+    const code = ('cheb' in block.dataset ? CHEB : '') + block.querySelector('textarea').value;
+    const params = new URLSearchParams({ kernel: 'xoctave', showBanner: '0', hideCodeInput: '1', code });
+    let frame = block.querySelector('iframe');
+    if (!frame) { frame = document.createElement('iframe'); block.appendChild(frame); }
+    const t0 = performance.now();
+    status.textContent = 'starting Octave...';
+    frame.src = `${REPL}?${params}`;
+    clearInterval(frame._watch);
+    let seen = false, lastHeight = -1, stableSince = 0, reset = false, tFirst = 0;
+    frame._watch = setInterval(() => {
+      const doc = frame.contentDocument;
+      const content = doc && doc.querySelector('.jp-CodeConsole-content');
+      if (!content) return;
+      if (!seen) {
+        if (content.querySelector('.js-plotly-plot .scatterlayer .trace')) {   // EigTool shows its figure empty first
+          seen = true;
+          tFirst = performance.now();
+          status.textContent = `figure after ${((tFirst - t0) / 1000).toFixed(1)} s`;
+        } else {
+          const err = content.querySelector('.jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"]');
+          status.textContent = err ? 'see the output below' : `running... ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+          return;
+        }
+      }
+      if (content.scrollHeight !== lastHeight) { lastHeight = content.scrollHeight; stableSince = performance.now(); reset = false; }
+      else if (!reset && performance.now() - stableSince > 1000) { content.scrollTop = 0; reset = true; }
+      if (performance.now() - tFirst > 20000) clearInterval(frame._watch);
+    }, 250);
+  });
+}
+</script>
+</body>
+</html>

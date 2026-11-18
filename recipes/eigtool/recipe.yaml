@@ -22,6 +22,8 @@ source:
   - patches/0007-Use-and-where-Octave-reports-MATLAB-style-short-circ.patch
   - patches/0008-Skip-inverse-Lanczos-where-the-shifted-matrix-is-num.patch
   - patches/0009-Write-out-gallery-3-and-gallery-5-load-the-Boeing-da.patch
+  - patches/0010-Use-and-in-more-conditions-Octave-flags.patch
+  - patches/0011-Draw-the-printable-plot-where-the-toolkit-cannot-sho.patch
 
 build:
   number: 0
@@ -31,7 +33,7 @@ build:
 about:
   homepage: https://github.com/eigtool/eigtool
   summary: EigTool, pseudospectra and eigenvalues of dense and sparse matrices, ported to GNU Octave
-  # The repository has no license file; the sources say "Copyright (c)
-  # 2002-2014, The Chancellor, Masters and Scholars of the University of
-  # Oxford, and the EigTool Developers. All rights reserved."
-  license: LicenseRef-EigTool-unlicensed
+  # The repository has no license file, but eigtool.m carries the BSD
+  # 3-clause terms under "Copyright (c) 2002-2014, The Chancellor, Masters
+  # and Scholars of the University of Oxford, and the EigTool Developers."
+  license: BSD-3-Clause

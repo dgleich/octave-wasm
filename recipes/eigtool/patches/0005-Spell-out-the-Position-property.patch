@@ -1,7 +1,7 @@
 From 833f211c98b67d545cc2dc685256e184748109db Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:09:34 +0000
-Subject: [PATCH 5/9] Spell out the Position property
+Subject: [PATCH 05/12] Spell out the Position property
 
 Octave rejects the abbreviation 'pos' for axes, where it is ambiguous
 with PositionConstraint.

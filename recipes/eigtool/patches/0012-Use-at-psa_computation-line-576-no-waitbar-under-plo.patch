@@ -1,0 +1,41 @@
+From db07cc9cc0f484c031ca6ac190c828ecd817ad5e Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Wed, 18 Nov 2026 04:57:37 +0000
+Subject: [PATCH 12/12] Use || at psa_computation line 576; no waitbar under
+ plotly
+
+The waitbar is a figure of its own, which the plotly toolkit would leave in
+the notebook output like the GUI; skip it there unless opts.no_waitbar is
+given. The condition at psa_computation line 576 was flagged in the
+browser.
+---
+ eigtool.m                 | 2 ++
+ private/psa_computation.m | 2 +-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/eigtool.m b/eigtool.m
+index b8ef983..5b91a7e 100644
+--- a/eigtool.m
++++ b/eigtool.m
+@@ -194,6 +194,8 @@ function varargout = eigtool(varargin)
+   if exist('OCTAVE_VERSION','builtin') && strcmp(graphics_toolkit(),'plotly') ...
+      && ~(isfield(opts,'no_graphics') && opts.no_graphics==1),
+     opts.print_plot = 1;
++%% The waitbar would be another figure left in the output, as would the GUI.
++    if ~isfield(opts,'no_waitbar'), opts.no_waitbar = 1; end;
+   end;
+ 
+ %% If the first argument is a string, assume it is
+diff --git a/private/psa_computation.m b/private/psa_computation.m
+index 4633236..d0e2ce0 100644
+--- a/private/psa_computation.m
++++ b/private/psa_computation.m
+@@ -573,7 +573,7 @@ if re_calc_lev==1,
+ 
+ else
+ %% Check the user supplied levels will plot something
+-  if min(levels)>log10(max(max(Z))) | max(levels)<log10(min(min(Z))),
++  if min(levels)>log10(max(max(Z))) || max(levels)<log10(min(min(Z))),
+     [levels,err] = recalc_lev(Z,ax);
+     h=warndlg('No contours to plot in range selected. `Smart'' levels used.','Invalid levels...','modal');
+     waitfor(h);

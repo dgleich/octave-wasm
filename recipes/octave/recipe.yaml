@@ -35,6 +35,7 @@ source:
   - patches/0020-Link-octave-cli-against-the-core-library-dependencies.patch
   # local: Fortran callbacks (lsode, dassl, daspk, dasrt, quad) trapped on wasm
   - patches/0021-Match-Fortran-callback-signatures-exactly.patch
+  - patches/0022-Do-not-convert-an-empty-position.patch
 
 build:
   # Upstream emscripten-forge is at build 3 without SuiteSparse; this local
