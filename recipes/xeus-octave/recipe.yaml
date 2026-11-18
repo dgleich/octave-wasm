@@ -13,6 +13,7 @@ source:
   - patches/0001-Draw-axes-title-in-plotly-toolkit.patch
   - patches/0002-Draw-dot-marker-at-a-third-of-markersize.patch
   - patches/0003-Draw-patches-contours-fills-and-bars-in-plotly-toolkit.patch
+  - patches/0004-Show-only-visible-figures-and-place-axes-in-any-units.patch
 
 build:
   # Local build against our octave (build 100, with SuiteSparse).

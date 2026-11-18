@@ -4,9 +4,11 @@ load), console errors, and a crash if the tab dies. Ends at DONE-MARKER, a
 crash or the time limit, then saves a full-page screenshot.
 
 Usage: python tests/run_in_browser.py SITE_DIR SCRIPT.m SHOT.png [SECONDS]
-Needs PLAYWRIGHT_BROWSERS_PATH=gitignore/lite/browsers.
+Needs PLAYWRIGHT_BROWSERS_PATH=gitignore/lite/browsers. With PLOTLY_DUMP=FILE
+set, every plotly figure the kernel sends is also written to FILE (JSON lines,
+one per display update), to inspect what a figure looked like before a crash.
 """
-import functools, http.server, socketserver, sys, threading, time, urllib.parse
+import functools, json, os, http.server, socketserver, sys, threading, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 site, script, shot = sys.argv[1:4]
@@ -28,23 +30,54 @@ OUTS = """() => [...document.querySelectorAll('.jp-CodeConsole-content .jp-Outpu
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_context(viewport={"width": 1100, "height": 1600}).new_page()
+    ctx = browser.new_context(viewport={"width": 1100, "height": 1600})
+    dump = os.environ.get("PLOTLY_DUMP")
+    if dump:
+        # The kernel runs in a web worker; record its plotly messages as they
+        # arrive and hand each to Python before the page renders it.
+        dumpf = open(dump, "w")
+        ctx.expose_binding("__plotlyDump", lambda src, s: (dumpf.write(s + "\n"), dumpf.flush()))
+        ctx.add_init_script("""(() => {
+          const W = window.Worker;
+          window.Worker = function (...a) {
+            const w = new W(...a);
+            w.addEventListener('message', e => {
+              try {
+                const s = JSON.stringify(e.data);
+                if (s && s.includes('application/vnd.plotly.v1+json')) window.__plotlyDump(s);
+              } catch (err) {}
+            });
+            return w;
+          };
+          window.Worker.prototype = W.prototype;
+        })();""")
+    ctx.add_init_script("Error.stackTraceLimit = 200;")
+    page = ctx.new_page()
     t0 = time.time()
     stamp = lambda: f"{time.time() - t0:6.1f}s"
     crashed = []
     page.on("crash", lambda: crashed.append(stamp()))
-    page.on("console", lambda m: print(stamp(), "console", m.type, m.text[:300]) if m.type in ("error", "warning") else None)
+    page.on("pageerror", lambda e: print(stamp(), "pageerror", (e.stack or str(e))[:6000]))
+    page.on("console", lambda m: print(stamp(), "console", m.type, m.text[:1500]) if m.type in ("error", "warning") else None)
     page.goto(url)
-    seen = 0
+    shown = []   # text printed so far for each output element
     while time.time() - t0 < limit and not crashed:
         try:
             outs = page.evaluate(OUTS)
         except Exception as e:
             print(stamp(), "evaluate failed:", str(e)[:200])
             break
-        for o in outs[seen:]:
-            print(stamp(), "OUT", o.strip()[:2000])
-        seen = max(seen, len(outs))
+        # Stream text is appended to an existing output element, so print
+        # whatever is new in each element, not only new elements.
+        for i, o in enumerate(outs):
+            old = shown[i] if i < len(shown) else ""
+            if o != old:
+                new = o[len(old):] if o.startswith(old) else o
+                print(stamp(), "OUT", new.strip()[:2000])
+                if i < len(shown):
+                    shown[i] = o
+                else:
+                    shown.append(o)
         if any("DONE-MARKER" in o for o in outs):
             break
         time.sleep(0.5)

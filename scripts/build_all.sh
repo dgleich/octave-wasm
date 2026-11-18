@@ -1,12 +1,14 @@
 #!/bin/bash
 # Reproduce the whole build from a clean checkout on linux-64:
 #   tools -> suitesparse -> octave -> xeus-octave -> JupyterLite site (site/dist)
-# Everything downloaded or built lands in gitignore/ (git-ignored).
+# Tools land in gitignore/ (git-ignored); everything the builds generate
+# lands in $BUILD_DIR, default gitignore/ as well (see scripts/rb.sh).
 # Usage: scripts/build_all.sh [--skip-packages]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 G="$ROOT/gitignore"
-mkdir -p "$G/bin" "$G/logs" "$G/output"
+W="${BUILD_DIR:-$G}"
+mkdir -p "$G/bin" "$W/logs" "$W/output"
 
 # --- tools -----------------------------------------------------------------
 if [ ! -x "$G/bin/pixi" ]; then
@@ -23,7 +25,7 @@ if [ ! -d "$G/ef-recipes/.git" ]; then
   git -C "$G/ef-recipes" sparse-checkout set --no-cone /pixi.toml /pixi.lock /variant.yaml
   git -C "$G/ef-recipes" checkout -q "$UPSTREAM"
 fi
-export PIXI_HOME="$G/pixi-home" PIXI_CACHE_DIR="$G/pixi-cache" RATTLER_CACHE_DIR="$G/rattler-cache"
+export PIXI_HOME="$G/pixi-home" PIXI_CACHE_DIR="$G/pixi-cache" RATTLER_CACHE_DIR="${RATTLER_CACHE_DIR:-$W/rattler-cache}"
 (cd "$G/ef-recipes" && "$G/bin/pixi" install -e rattler-build-env)
 
 if [ ! -x "$G/lite/.venv/bin/jupyter" ]; then
@@ -37,10 +39,10 @@ fi
 
 # --- packages --------------------------------------------------------------
 if [ "${1:-}" != "--skip-packages" ]; then
-  for r in suitesparse fftw sundials octave xeus-octave; do
-    echo "== building $r (log: gitignore/logs/$r.log)"
-    "$ROOT/scripts/rb.sh" "$ROOT/recipes/$r" > "$G/logs/$r.log" 2>&1 \
-      || { tail -40 "$G/logs/$r.log"; exit 1; }
+  for r in suitesparse fftw sundials octave xeus-octave eigtool; do
+    echo "== building $r (log: $W/logs/$r.log)"
+    "$ROOT/scripts/rb.sh" "$ROOT/recipes/$r" > "$W/logs/$r.log" 2>&1 \
+      || { tail -40 "$W/logs/$r.log"; exit 1; }
   done
 fi
 

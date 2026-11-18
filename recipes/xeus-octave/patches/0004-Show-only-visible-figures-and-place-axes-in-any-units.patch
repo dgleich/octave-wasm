@@ -1,0 +1,103 @@
+diff --git a/include/xeus-octave/tk_plotly.hpp b/include/xeus-octave/tk_plotly.hpp
+index cb53341..cd4b449 100644
+--- a/include/xeus-octave/tk_plotly.hpp
++++ b/include/xeus-octave/tk_plotly.hpp
+@@ -23,6 +23,7 @@
+ #include <algorithm>
+ #include <iostream>
+ #include <map>
++#include <set>
+ #include <string>
+ #include <vector>
+ 
+@@ -156,6 +157,10 @@ private:
+ private:
+ 
+   octave::interpreter& m_interpreter;
++
++  // Display ids of the figures shown so far. Invisible figures are not
++  // displayed until they first become visible.
++  mutable std::set<std::string> m_shown;
+ };
+ 
+ void register_all(octave::interpreter& interpreter);
+diff --git a/src/tk_plotly.cpp b/src/tk_plotly.cpp
+index ba4d529..0bbc3f6 100644
+--- a/src/tk_plotly.cpp
++++ b/src/tk_plotly.cpp
+@@ -53,7 +53,10 @@ bool plotly_graphics_toolkit::initialize(octave::graphics_object const& go)
+   {
+     // Create a new object id and store it in the figure
+     setPlotStream(go, xeus::new_xguid());
+-    show_figure(go);
++    // Figures created with Visible "off" (e.g. hidden GUI scaffolding) are
++    // shown when, and if, they become visible.
++    if (go.get_properties().is_visible())
++      show_figure(go);
+ 
+     return true;
+   }
+@@ -70,7 +73,15 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+   {
+     std::map<std::string, std::vector<unsigned long>> ids;
+     auto& figureProperties = dynamic_cast<octave::figure::properties&>(octave::graphics_object(go).get_properties());
+-    Matrix figurePosition = figureProperties.get_position().matrix_value();
++
++    if (!figureProperties.is_visible())
++      return;
++    if (m_shown.count(id) == 0)
++      show_figure(go);
++
++    // Figure size in pixels, whatever its Units
++    Matrix figureBox = figureProperties.get_boundingbox(true);
++    Matrix figurePosition = figureBox;
+     nl::json plot, output;
+ 
+     // Setting margins to 0 because octave positions its axes considering
+@@ -93,6 +104,10 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+     // Background color
+     plot["layout"]["plot_bgcolor"] = "rgba(0,0,0,0)";
+ 
++    // A figure without axes still needs a (empty) data array: plotly reads
++    // data.length and fails when it is missing.
++    plot["data"] = nl::json::array();
++
+     // Figures contain axes and hggroups (not implemented for now) as children
+     for (auto ax : children(go))
+       if (ax.isa("axes"))
+@@ -112,6 +127,18 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+         auto& zlabelProperties = dynamic_cast<octave::text::properties&>(zlabel.get_properties());
+ 
+         Matrix axisPosition = axisProperties.get_position().matrix_value();
++
++        // Plotly places axes by fractions of the figure. Convert positions
++        // given in pixels, points, centimeters, ... through the pixel box,
++        // which Octave measures from the top left.
++        if (axisProperties.get_units() != "normalized" && figureBox(2) > 0 && figureBox(3) > 0)
++        {
++          Matrix box = axisProperties.get_boundingbox(true, figureBox.extract_n(0, 2, 1, 2));
++          axisPosition(0) = box(0) / figureBox(2);
++          axisPosition(1) = (figureBox(3) - box(1) - box(3)) / figureBox(3);
++          axisPosition(2) = box(2) / figureBox(2);
++          axisPosition(3) = box(3) / figureBox(3);
++        }
+         std::string axNumber = getObjectNumber(ax, ids);
+ 
+         bool isLegend = !ax.get("tag").isempty() && ax.get("tag").string_value() == "legend";
+@@ -629,6 +656,7 @@ void plotly_graphics_toolkit::show_figure(octave::graphics_object const& go) con
+   xeus::get_interpreter().display_data(
+     nl::json(nl::json::value_t::object), nl::json(nl::json::value_t::object), {{"display_id", id}}
+   );
++  m_shown.insert(id);
+ }
+ 
+ std::string plotly_graphics_toolkit::getObjectNumber(
+@@ -958,7 +986,7 @@ void plotly_graphics_toolkit::line(
+ ) const
+ {
+   line["type"] = type;
+-  line["visibility"] = visible;
++  line["visible"] = visible;
+   // TODO: marker color
+   line["marker"]["line"]["color"] = line["marker"]["color"] = line["line"]["color"] = matrix2rgb(lineColor);
+ 
