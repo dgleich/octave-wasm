@@ -1,0 +1,54 @@
+BSD 3-Clause License
+
+Copyright (c) 2026, David Gleich
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------------------
+
+The license above covers the files written for this repository: the build
+scripts, recipe files, tests, site pages and documentation. It does not cover
+the patches in recipes/*/patches/ or recipes/eigtool/arpackc.cc. Each patch
+modifies an upstream project and is distributed under that project's license:
+
+  recipes/octave/        GNU Octave       GPL-3.0-or-later
+  recipes/xeus-octave/   xeus-octave      GPL-3.0-only
+  recipes/qrupdate/      qrupdate-ng      GPL-3.0-or-later
+  recipes/fftw/          FFTW             GPL-2.0-or-later
+  recipes/suitesparse/   SuiteSparse      GPL-2.0-or-later AND LGPL-2.1-or-later
+                                          AND BSD-3-Clause AND Apache-2.0
+                                          (per component)
+  recipes/sundials/      SUNDIALS         BSD-3-Clause
+  recipes/lapack/        LAPACK           BSD-3-Clause
+  recipes/eigtool/       EigTool          BSD-3-Clause
+
+recipes/eigtool/arpackc.cc is an Octave extension that links against GNU
+Octave and is distributed under GPL-3.0-or-later.
+
+The built packages and the built site (GitHub Releases, GitHub Pages) contain
+those projects in compiled form and are distributed under their licenses. The
+corresponding source is the upstream release named in each recipe.yaml
+(with its sha256), plus the patches and build scripts in this repository.

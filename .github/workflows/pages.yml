@@ -1,0 +1,47 @@
+# Publish a release's prebuilt site (octave-site.zip) to GitHub Pages.
+# The site takes about an hour to build from source (scripts/build_all.sh),
+# so it is built locally, tested in the browser and attached to a release;
+# this workflow only unpacks it. Runs when a release is published, or by hand
+# for a given tag (default: the latest release).
+name: Deploy site to GitHub Pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy (empty for the latest release)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download the built site from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --pattern octave-site.zip
+          mkdir site
+          unzip -q octave-site.zip -d site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
