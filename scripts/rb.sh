@@ -3,13 +3,15 @@
 # emscripten-forge CI does (same channels, same variant.yaml), into the local
 # channel $BUILD_DIR/output (override with RB_OUTPUT=<dir>; that directory is
 # also used as the first channel).  Usage: scripts/rb.sh recipes/<name> [args]
-# BUILD_DIR (default gitignore/) holds everything builds generate: the
-# channel, rattler-build's work directories, the package cache and logs.
+# BUILD_DIR (default /tmp/octave-wasm, outside the Dropbox-synced checkout)
+# holds everything builds generate: the channel, rattler-build's work
+# directories, the package caches and logs. It does not survive a container
+# reset; scripts/build_all.sh regenerates it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 G="$ROOT/gitignore"
-W="${BUILD_DIR:-$G}"
-export PIXI_HOME="$G/pixi-home" PIXI_CACHE_DIR="$G/pixi-cache" RATTLER_CACHE_DIR="${RATTLER_CACHE_DIR:-$W/rattler-cache}"
+W="${BUILD_DIR:-/tmp/octave-wasm}"
+export PIXI_HOME="$G/pixi-home" PIXI_CACHE_DIR="$W/pixi-cache" RATTLER_CACHE_DIR="${RATTLER_CACHE_DIR:-$W/rattler-cache}"
 RB="$G/ef-recipes/.pixi/envs/rattler-build-env/bin/rattler-build"
 recipe="$(cd "$1" && pwd)"; shift
 OUT="$(mkdir -p "${RB_OUTPUT:-$W/output}" && cd "${RB_OUTPUT:-$W/output}" && pwd)"

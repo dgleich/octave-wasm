@@ -1,11 +1,11 @@
 #!/bin/bash
-# Build the JupyterLite site with our xeus-octave kernel into site/dist, or
-# into $BUILD_DIR/dist when BUILD_DIR is set (see scripts/rb.sh).
+# Build the JupyterLite site with our xeus-octave kernel into $BUILD_DIR/dist
+# (default /tmp/octave-wasm/dist; see scripts/rb.sh).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 G="$ROOT/gitignore"
-W="${BUILD_DIR:-$G}"
-DIST="${BUILD_DIR:+$BUILD_DIR/dist}"; DIST="${DIST:-$ROOT/site/dist}"
+W="${BUILD_DIR:-/tmp/octave-wasm}"
+DIST="$W/dist"
 mkdir -p "$W/logs"
 B="$W/site-build"
 rm -rf "$B" && mkdir -p "$B"

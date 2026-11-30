@@ -1,4 +1,5 @@
-"""Cold-tab check of the embedded REPL on site/dist/embed/index.html.
+"""Cold-tab check of the embedded REPL on SITE_DIR/embed/index.html
+(the built site, by default /tmp/octave-wasm/dist).
 
 Serves SITE_DIR statically, opens embed/index.html, clicks Run, and waits for
 the Octave output ("residual") inside the iframe. Reports the time from page
