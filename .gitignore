@@ -1,3 +1,4 @@
 gitignore/
 site/dist/
 .claude/memory/
+.github_token
