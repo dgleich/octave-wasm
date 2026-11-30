@@ -8,6 +8,17 @@ function emt_probe_line(name, f)
     printf('%-10s FAILED: %s\n', name, err.message);
   end
 end
+function s = qz_resid(A, B)
+  [AA, BB, Q, Z] = qz(A, B);
+  s = sprintf('%.1e', max(norm(Q*A*Z - AA, 1), norm(Q*B*Z - BB, 1)) / norm(A, 1));
+end
+function s = qrupdate_resid(A)
+  % Rank-one QR update; without the qrupdate library Octave warns that it
+  % recomputes the factorization.
+  u = (1:rows(A))'; v = ones(columns(A), 1);
+  [Q, R] = qr(A); [Q1, R1] = qrupdate(Q, R, u, v);
+  s = sprintf('%.1e', norm(Q1*R1 - (A + u*v'), 1) / norm(A, 1));
+end
 n = 200; e = ones(n,1); A = spdiags([-e 4*e -e], -1:1, n, n); b = A*e;
 emt_probe_line('fft',      @() sprintf('%.6f', abs(fft([1 2 3 4]))(2)));
 emt_probe_line('ifft',     @() sprintf('%.3g', norm(ifft(fft(1:8)) - (1:8))));
@@ -29,7 +40,11 @@ emt_probe_line('svd',      @() sprintf('%.6f', max(svd(full(A)))));
 emt_probe_line('fsolve',   @() sprintf('%.6f', fsolve(@(x) x.^3 - 2, 1)));
 emt_probe_line('fzero',    @() sprintf('%.6f', fzero(@(x) cos(x) - x, 0.5)));
 emt_probe_line('interp1',  @() sprintf('%.3f', interp1([0 1 2], [0 10 20], 1.5)));
-emt_probe_line('qz',      @() sprintf('%d', numel(qz(rand(3), rand(3)))));
+% qz: generalized Schur form with Q*A*Z = AA and Q*B*Z = BB (the four-output
+% form; Octave 9 changed what one output means). Prints the residual.
+qzA = magic(4); qzB = eye(4) + triu(ones(4), 1);
+emt_probe_line('qz',      @() qz_resid(qzA, qzB));
+emt_probe_line('qrupdate', @() qrupdate_resid(full(A(1:6,1:6))));
 emt_probe_line('lsode',    @() sprintf('%.6f', lsode(@(y,t) -y, 1, [0 1])(end)));
 emt_probe_line('dassl',    @() sprintf('%.6f', dassl(@(y,yp,t) yp + y, 1, -1, [0 1])(end)));
 emt_probe_line('daspk',    @() sprintf('%.6f', daspk(@(y,yp,t) yp + y, 1, -1, [0 1])(end)));
