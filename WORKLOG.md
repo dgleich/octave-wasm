@@ -203,3 +203,5 @@ tests/gallery_check.py, cold tabs: randense 16.2 s, randand 13.4, snail 13.3, sp
 ## 2026-11-30 Build output defaults to /tmp/octave-wasm
 
 David asked again to keep build artifacts in /tmp and to write this down, since the container resets. rb.sh, build_site.sh and build_all.sh now default BUILD_DIR to /tmp/octave-wasm instead of gitignore/, so the local channel, rattler-build's work directories and package cache, the pixi cache (previously gitignore/pixi-cache, 13,781 files), logs and the site (now always $BUILD_DIR/dist, no longer site/dist) stay out of Dropbox without having to export anything. Only the tools remain in gitignore/. BUILD.md and README.md say that /tmp is lost on a reset and that build_all.sh regenerates it; the project memory says the same. The old site/dist (94 MB, 797 files, from before the LAPACK fix) and gitignore/pixi-cache are still in the checkout, now unused.
+
+Later the same day, with David's OK, deleted site/dist and gitignore/pixi-cache. /work is down to 23,363 files; the rattler-build environment in gitignore/ef-recipes still runs (0.67.0).
