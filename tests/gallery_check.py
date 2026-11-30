@@ -2,7 +2,8 @@
 example per tab, and record the time until EigTool's figure (a plotly plot
 with traces) appears, any error output, and a screenshot of the REPL frame.
 
-Usage: python tests/gallery_check.py SITE_DIR OUT_DIR [EXAMPLE ...]
+Usage: python tests/gallery_check.py SITE_DIR|URL OUT_DIR [EXAMPLE ...]
+SITE_DIR is served on a local port; a URL is used as the site root directly.
 EXAMPLE is a Gateway page name (randense, randand, snail, specdiff,
 convdiff, orrsomm, davahosc, landau); default all.
 Needs PLAYWRIGHT_BROWSERS_PATH=gitignore/lite/browsers.
@@ -18,9 +19,12 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=site))
-port = httpd.server_address[1]
-threading.Thread(target=httpd.serve_forever, daemon=True).start()
+if site.startswith(("http://", "https://")):
+    httpd, root = None, site.rstrip("/")
+else:
+    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=site))
+    root = f"http://127.0.0.1:{httpd.server_address[1]}"
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
 STATE = """name => {
   const block = document.querySelector(`.example[data-page="${name}"]`);
@@ -43,7 +47,7 @@ with sync_playwright() as p:
         page = browser.new_context(viewport={"width": 1100, "height": 1400}).new_page()
         crashed = []
         page.on("crash", lambda: crashed.append(True))
-        page.goto(f"http://127.0.0.1:{port}/gallery/index.html")
+        page.goto(f"{root}/gallery/index.html")
         page.click(f'.example[data-page="{name}"] button')
         t0 = time.time()
         state = {}
@@ -67,4 +71,5 @@ with sync_playwright() as p:
               f"errors {state.get('errors')} warnings {state.get('warnings')} status '{state.get('status')}'", flush=True)
         page.context.close()
     browser.close()
-httpd.shutdown()
+if httpd:
+    httpd.shutdown()

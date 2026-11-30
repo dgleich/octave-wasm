@@ -3,7 +3,9 @@ stream what happens: each new output as it appears (with the time since page
 load), console errors, and a crash if the tab dies. Ends at DONE-MARKER, a
 crash or the time limit, then saves a full-page screenshot.
 
-Usage: python tests/run_in_browser.py SITE_DIR SCRIPT.m SHOT.png [SECONDS]
+Usage: python tests/run_in_browser.py SITE_DIR|URL SCRIPT.m SHOT.png [SECONDS]
+SITE_DIR is served on a local port; a URL (e.g. https://dgleich.github.io/octave-wasm)
+is used as the site root directly.
 Needs PLAYWRIGHT_BROWSERS_PATH=gitignore/lite/browsers. With PLOTLY_DUMP=FILE
 set, every plotly figure the kernel sends is also written to FILE (JSON lines,
 one per display update), to inspect what a figure looked like before a crash.
@@ -19,10 +21,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=site))
-port = httpd.server_address[1]
-threading.Thread(target=httpd.serve_forever, daemon=True).start()
-url = (f"http://127.0.0.1:{port}/repl/index.html?kernel=xoctave&code=" + urllib.parse.quote(code))
+if site.startswith(("http://", "https://")):
+    httpd, root = None, site.rstrip("/")
+else:
+    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=site))
+    root = f"http://127.0.0.1:{httpd.server_address[1]}"
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+url = root + "/repl/index.html?kernel=xoctave&code=" + urllib.parse.quote(code)
 
 OUTS = """() => [...document.querySelectorAll('.jp-CodeConsole-content .jp-OutputArea-output')].map(o =>
   o.querySelector('.js-plotly-plot') ? '[plotly figure: ' + o.querySelectorAll('.js-plotly-plot .scatterlayer .trace').length + ' traces]'
@@ -92,4 +97,5 @@ with sync_playwright() as p:
         time.sleep(2)
         page.screenshot(path=shot, full_page=True)
     browser.close()
-httpd.shutdown()
+if httpd:
+    httpd.shutdown()
