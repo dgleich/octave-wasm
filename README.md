@@ -12,7 +12,7 @@ A JupyterLite build of GNU Octave 10.3.0 (xeus-octave kernel, WebAssembly) in wh
 
 ## Try it
 
-The site is at <https://dgleich.github.io/octave-wasm/>. The Octave REPL is at [`repl/index.html?kernel=xoctave`](https://dgleich.github.io/octave-wasm/repl/index.html?kernel=xoctave), JupyterLab with Octave notebooks is at [`lab/`](https://dgleich.github.io/octave-wasm/lab/index.html), the EigTool pseudospectra gallery is at [`gallery/`](https://dgleich.github.io/octave-wasm/gallery/), and a small lecture-style page with a Run button is at [`embed/`](https://dgleich.github.io/octave-wasm/embed/). The first visit downloads about 40 MB (compressed) and the first result appears a few seconds later. Any script in `tests/` can be pasted into the REPL; `tests/emt_probe.m` is a quick tour of what works. The same site is attached to each [release](https://github.com/dgleich/octave-wasm/releases) as `octave-site.zip`, which runs from any static web server, for example `python3 -m http.server` in the unzipped folder.
+The site is at <https://dgleich.github.io/octave-wasm/>. The Octave REPL is at [`repl/index.html?kernel=xoctave`](https://dgleich.github.io/octave-wasm/repl/index.html?kernel=xoctave), JupyterLab with Octave notebooks is at [`lab/`](https://dgleich.github.io/octave-wasm/lab/index.html), the EigTool pseudospectra gallery is at [`gallery/`](https://dgleich.github.io/octave-wasm/gallery/), three small electromagnetic-transient (EMT) simulations with Dommel's method (line energization, capacitor-bank switching, and the fill and factor-reuse behind them) are at [`emt/`](https://dgleich.github.io/octave-wasm/emt/), and a small lecture-style page with a Run button is at [`embed/`](https://dgleich.github.io/octave-wasm/embed/). The first visit downloads about 40 MB (compressed) and the first result appears a few seconds later. Any script in `tests/` can be pasted into the REPL; `tests/emt_probe.m` is a quick tour of what works. The same site is attached to each [release](https://github.com/dgleich/octave-wasm/releases) as `octave-site.zip`, which runs from any static web server, for example `python3 -m http.server` in the unzipped folder.
 
 ## Adapting this
 
@@ -59,7 +59,7 @@ The stock emscripten-forge site fetched 182.5 MB raw in a cold load and had no s
     recipes/octave/         upstream recipe + SuiteSparse/ARPACK/FFTW/SUNDIALS/qrupdate options, patches 0020-0025, package tests
     recipes/xeus-octave/    upstream recipe + plotly-toolkit patches 0001-0005 (titles, dot markers, patches, visibility, redraws)
     recipes/eigtool/        EigTool 2.4.1 for Octave, 18 patches, arpackc.cc (ARPACK for the sparse demos)
-    site/                   environment template, empack filter, embed demo page, gallery page
+    site/                   environment template, empack filter, embed demo page, gallery page, EMT demo page (site/emt)
     scripts/                build_all.sh, build_site.sh, rb.sh (one recipe), fetch_packages.sh (released packages)
     docs/                   HANDOFF.md (the original task), WORKLOG.md (append-only history)
     .github/workflows/      pages.yml: deploys a release's octave-site.zip to GitHub Pages

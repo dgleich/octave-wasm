@@ -19,3 +19,4 @@ du -sh "$DIST"
 # Our own pages next to the JupyterLite apps.
 cp -r "$ROOT/site/embed" "$DIST/embed"
 cp -r "$ROOT/site/gallery" "$DIST/gallery"
+cp -r "$ROOT/site/emt" "$DIST/emt"

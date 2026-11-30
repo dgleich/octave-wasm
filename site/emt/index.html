@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMT simulation in Octave</title>
+<style>
+  :root { --fg:#1d1d1f; --bg:#fbfbf8; --muted:#666; --code-bg:#f1f0ea; --accent:#2d5d8a; --rule:#ddd; }
+  body { font: 17px/1.55 Georgia, serif; color: var(--fg); background: var(--bg); max-width: 52rem; margin: 2rem auto; padding: 0 16px; }
+  llm { display: block; }
+  h1 { font-weight: normal; margin-bottom: .3rem; }
+  h2 { font-weight: normal; font-size: 1.35rem; margin: 2.6rem 0 .4rem; border-top: 1px solid var(--rule); padding-top: 1.4rem; }
+  a { color: var(--accent); }
+  .note { font-size: .92rem; color: var(--muted); }
+  textarea { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monospace, Menlo, monospace; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 4px; padding: .7rem; }
+  button { font: 15px system-ui, sans-serif; background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .4rem 1rem; cursor: pointer; }
+  .status { font: 13px system-ui, sans-serif; color: var(--muted); margin-left: .6rem; }
+  iframe { width: 100%; height: 40rem; border: 1px solid var(--rule); border-radius: 4px; margin-top: .6rem; background: #fff; }
+</style>
+</head>
+<body>
+<llm model="claude-opus-5-5" date="2026-11-30" role="generated">
+<h1>Electromagnetic transients in Octave</h1>
+<p>An electromagnetic transient (EMT) program simulates a power network one small time step at a time. The classic method, from Hermann Dommel's 1969 paper that became EMTP, applies the trapezoidal rule to every inductor and capacitor. Each one turns into a conductance in parallel with a "history" current source that carries the past. A time step is then a single linear solve, <i>Gv</i>&nbsp;=&nbsp;<i>b</i>, where <i>G</i> is the network's nodal conductance matrix: sparse, symmetric and positive definite. <i>G</i> changes only when a switch opens or closes, so the program factors it once and reuses the factor for thousands of steps, with only the right-hand side changing.</p>
+<p class="note">Each Run starts GNU Octave in this page (a few seconds the first time), runs the code and draws the figure. The code can be edited before running. Each script also runs unchanged in desktop MATLAB or Octave; the link under each example downloads it. The text and code on this page were written by an LLM (Claude), as the surrounding <code>&lt;llm&gt;</code> markup records.</p>
+
+<div class="example" data-page="line" data-src="line_energization.m">
+<h2>Energizing a transmission line</h2>
+<p>A 100&nbsp;km line, open at the far end, is switched onto a 60&nbsp;Hz source at the peak of its voltage. The line is a ladder of 200 sections (series resistance and inductance, shunt capacitance), so <i>G</i> is tridiagonal. A voltage wave travels down the line in 0.35&nbsp;ms, reflects at the open end and doubles the voltage there to about 2 per unit. The ringing at each wavefront comes from cutting the line into lumped sections; production EMT programs use Bergeron's travelling-wave line model, which has none.</p>
+<textarea rows="16" spellcheck="false"></textarea>
+</div>
+
+<div class="example" data-page="capbank" data-src="cap_switching.m">
+<h2>Switching a capacitor bank</h2>
+<p>A meshed network of 900 buses, joined by resistive-inductive branches and fed at one corner, runs in its 60&nbsp;Hz steady state. The run starts from the phasor solution, one complex sparse solve, as EMT programs do. At a voltage peak a capacitor bank closes at the center bus: the uncharged bank pulls its bus voltage to zero, and the voltage then rings up to nearly twice its normal peak, at a frequency set by the bank and the network's inductance. Closing the switch changes <i>G</i>, so the script factors it a second time; every other step reuses a factor.</p>
+<textarea rows="16" spellcheck="false"></textarea>
+</div>
+
+<div class="example" data-page="fill" data-src="factor_once.m">
+<h2>Inside the solver: ordering and factoring once</h2>
+<p>The same grid network at sizes from 100 to 10,000 buses. In bus-number order the Cholesky factor of <i>G</i> fills in to about <i>N</i><sup>1.5</sup> nonzeros for <i>N</i> buses; a fill-reducing ordering (chosen by CHOLMOD) keeps it to about <i>N</i>&nbsp;log&nbsp;<i>N</i>, five times fewer at 10,000 buses. The script then times 10,000 buses both ways: backslash at every step, which factors <i>G</i> each time, against two triangular solves with one saved factor.</p>
+<textarea rows="16" spellcheck="false"></textarea>
+</div>
+</llm>
+
+<script>
+// Each example loads its script from the .m file next to this page, and Run
+// opens its own JupyterLite REPL in an iframe with the code preloaded (the
+// REPL's `code` URL parameter). The iframe is same-origin, so the page can
+// report the time to the first figure and scroll the console to the top
+// once its output stops changing.
+const REPL = '../repl/index.html';
+for (const block of document.querySelectorAll('.example')) {
+  const area = block.querySelector('textarea');
+  fetch(block.dataset.src).then(r => r.text()).then(t => { area.value = t; area.rows = Math.min(30, t.split('\n').length); });
+  const button = document.createElement('button');
+  button.textContent = 'Run';
+  const status = document.createElement('span');
+  status.className = 'status';
+  const bar = document.createElement('div');
+  bar.append(button, status);
+  const link = document.createElement('a');
+  link.href = block.dataset.src;
+  link.download = block.dataset.src;
+  link.textContent = block.dataset.src;
+  const src = document.createElement('p');
+  src.className = 'note';
+  src.append('Download the script: ', link, '.');
+  area.after(bar);
+  bar.after(src);
+  button.addEventListener('click', () => {
+    const params = new URLSearchParams({ kernel: 'xoctave', showBanner: '0', hideCodeInput: '1', code: area.value });
+    let frame = block.querySelector('iframe');
+    if (!frame) { frame = document.createElement('iframe'); src.after(frame); }
+    const t0 = performance.now();
+    status.textContent = 'starting Octave...';
+    frame.src = `${REPL}?${params}`;
+    clearInterval(frame._watch);
+    let seen = false, lastHeight = -1, stableSince = 0, reset = false, tFirst = 0;
+    frame._watch = setInterval(() => {
+      const doc = frame.contentDocument;
+      const content = doc && doc.querySelector('.jp-CodeConsole-content');
+      if (!content) return;
+      if (!seen) {
+        if (content.querySelector('.js-plotly-plot .scatterlayer .trace')) {
+          seen = true;
+          tFirst = performance.now();
+          status.textContent = `figure after ${((tFirst - t0) / 1000).toFixed(1)} s`;
+        } else {
+          const err = content.querySelector('.jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"]');
+          status.textContent = err ? 'see the output below' : `running... ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+          return;
+        }
+      }
+      if (content.scrollHeight !== lastHeight) { lastHeight = content.scrollHeight; stableSince = performance.now(); reset = false; }
+      else if (!reset && performance.now() - stableSince > 1000) { content.scrollTop = 0; reset = true; }
+      if (performance.now() - tFirst > 20000) clearInterval(frame._watch);
+    }, 250);
+  });
+}
+</script>
+</body>
+</html>

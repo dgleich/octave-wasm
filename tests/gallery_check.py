@@ -5,14 +5,21 @@ with traces) appears, any error output, and a screenshot of the REPL frame.
 Usage: python tests/gallery_check.py SITE_DIR|URL OUT_DIR [EXAMPLE ...]
 SITE_DIR is served on a local port; a URL is used as the site root directly.
 EXAMPLE is a Gateway page name (randense, randand, snail, specdiff,
-convdiff, orrsomm, davahosc, landau); default all.
+convdiff, orrsomm, davahosc, landau); default all. With PAGE=emt it checks
+the EMT page instead (examples line, capbank, fill).
 Needs PLAYWRIGHT_BROWSERS_PATH=gitignore/lite/browsers.
 """
 import functools, http.server, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 site, out = sys.argv[1], sys.argv[2]
-names = sys.argv[3:] or ["randense", "randand", "snail", "specdiff", "convdiff", "orrsomm", "davahosc", "landau"]
+PAGE = os.environ.get("PAGE", "gallery")
+DEFAULT = {"gallery": ["randense", "randand", "snail", "specdiff", "convdiff", "orrsomm", "davahosc", "landau"],
+           "emt": ["line", "capbank", "fill"]}
+# EigTool's figure is shown empty first and is done when it has the contour,
+# eigenvalue and colour bar traces; the EMT figures have two or three lines.
+MIN_TRACES = {"gallery": 3, "emt": 2}[PAGE]
+names = sys.argv[3:] or DEFAULT[PAGE]
 os.makedirs(out, exist_ok=True)
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -47,7 +54,7 @@ with sync_playwright() as p:
         page = browser.new_context(viewport={"width": 1100, "height": 1400}).new_page()
         crashed = []
         page.on("crash", lambda: crashed.append(True))
-        page.goto(f"{root}/gallery/index.html")
+        page.goto(f"{root}/{PAGE}/index.html")
         page.click(f'.example[data-page="{name}"] button')
         t0 = time.time()
         state = {}
@@ -57,9 +64,7 @@ with sync_playwright() as p:
             except Exception as e:
                 state = {"evaluate_error": str(e)[:200]}
                 break
-            # EigTool's figure is shown empty first; done when it has the
-            # contour, eigenvalue and colour bar traces.
-            if state.get("ready") and (sum(state["traces"]) >= 3 or state["errors"]):
+            if state.get("ready") and (sum(state["traces"]) >= MIN_TRACES or state["errors"]):
                 break
             time.sleep(0.5)
         dt = time.time() - t0
