@@ -29,8 +29,12 @@ OUTS = """() => [...document.querySelectorAll('.jp-CodeConsole-content .jp-Outpu
                                      : o.innerText)"""
 
 with sync_playwright() as p:
-    # CHROMIUM_ARGS (space-separated) adds command-line switches, e.g. logging.
-    browser = p.chromium.launch(args=os.environ.get("CHROMIUM_ARGS", "").split())
+    # BROWSER=firefox runs Playwright's Firefox instead of Chromium.
+    # CHROMIUM_ARGS (space-separated) adds Chromium switches, e.g. logging.
+    if os.environ.get("BROWSER") == "firefox":
+        browser = p.firefox.launch()
+    else:
+        browser = p.chromium.launch(args=os.environ.get("CHROMIUM_ARGS", "").split())
     ctx = browser.new_context(viewport={"width": 1100, "height": 1600})
     dump = os.environ.get("PLOTLY_DUMP")
     if dump:

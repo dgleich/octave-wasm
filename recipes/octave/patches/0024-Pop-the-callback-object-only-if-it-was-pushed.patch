@@ -1,0 +1,32 @@
+diff --git a/libinterp/corefcn/gh-manager.cc b/libinterp/corefcn/gh-manager.cc
+index 6998e4f..fe47941 100644
+--- a/libinterp/corefcn/gh-manager.cc
++++ b/libinterp/corefcn/gh-manager.cc
+@@ -393,19 +393,24 @@ gh_manager::execute_callback (const graphics_handle& h,
+       else
+         args(1) = Matrix ();
+ 
+-      octave::unwind_action_safe restore_gcbo_action
+-      (&gh_manager::restore_gcbo, this);
+-
++      // Pop the callback object only if one was pushed: H may already be
++      // deleted (a queued callback), and restore_gcbo would then pop_front
++      // an empty list (undefined behaviour) or another callback's object.
+       graphics_object go (get_object (h));
++      bool pushed = false;
+       if (go)
+         {
+           // FIXME: Is the lock necessary when we're only calling a
+           //        const "get" method?
+           octave::autolock guard (m_graphics_lock);
+           m_callback_objects.push_front (go);
++          pushed = true;
+           xset_gcbo (h);
+         }
+ 
++      octave::unwind_action_safe restore_gcbo_action
++      ([this, pushed] () { if (pushed) restore_gcbo (); });
++
+       // Copy CB because "function_value" method is non-const.
+       octave_value cb = cb_arg;
+ 

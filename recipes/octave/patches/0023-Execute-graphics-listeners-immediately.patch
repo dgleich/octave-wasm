@@ -1,0 +1,17 @@
+diff --git a/libinterp/corefcn/gh-manager.cc b/libinterp/corefcn/gh-manager.cc
+index e4ee392..6998e4f 100644
+--- a/libinterp/corefcn/gh-manager.cc
++++ b/libinterp/corefcn/gh-manager.cc
+@@ -362,7 +362,11 @@ gh_manager::restore_gcbo ()
+ void
+ gh_manager::execute_listener (const graphics_handle& h, const octave_value& l)
+ {
+-  if (false) // octave::thread::is_thread ())
++  // Emscripten builds are single-threaded, so this always runs on the
++  // interpreter thread: execute the listener now, as Octave does on its own
++  // thread. (Patch 0015 made this "if (false)", which queued every listener
++  // until the next drawnow, by when its object may have been deleted.)
++  if (true)
+     execute_callback (h, l, octave_value ());
+   else
+     {

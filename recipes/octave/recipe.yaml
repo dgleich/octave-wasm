@@ -36,6 +36,8 @@ source:
   # local: Fortran callbacks (lsode, dassl, daspk, dasrt, quad) trapped on wasm
   - patches/0021-Match-Fortran-callback-signatures-exactly.patch
   - patches/0022-Do-not-convert-an-empty-position.patch
+  - patches/0023-Execute-graphics-listeners-immediately.patch
+  - patches/0024-Pop-the-callback-object-only-if-it-was-pushed.patch
 
 build:
   # Upstream emscripten-forge is at build 3 without SuiteSparse; this local
