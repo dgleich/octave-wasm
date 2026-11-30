@@ -1,5 +1,9 @@
 # GNU Octave in the browser with sparse direct solvers
 
+> **TODO (David): your intro goes here.** What this is, why it exists (the EMT lectures), and what you hope people do with it. Everything below the `:::llm` line is tagged as model-written, following [llm-markdown-and-markup](https://github.com/dgleich/llm-markdown-and-markup).
+
+:::llm claude-opus-5-5 2026-11-30 role=assisted
+
 A JupyterLite build of GNU Octave 10.3.0 (xeus-octave kernel, WebAssembly) in which UMFPACK, CHOLMOD, AMD, COLAMD, CCOLAMD, CAMD, KLU, CXSparse, ARPACK, FFTW and SUNDIALS work, the Fortran integrators (`lsode`, `dassl`, `daspk`, `dasrt`, `quad`) no longer crash, and figures from `plot` and `spy` appear inline. It is meant for lecture pages where readers run MATLAB-style code with nothing to install. The task is in `HANDOFF.md`, the build recipe and patch notes are in `BUILD.md`, and the day-by-day record is in `WORKLOG.md`.
 
 ## Status against HANDOFF.md
