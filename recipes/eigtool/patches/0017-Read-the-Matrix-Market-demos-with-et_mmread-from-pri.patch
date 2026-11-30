@@ -1,0 +1,155 @@
+From b574e991c9860dc87fe2d32ec6a14cb3430bcee5 Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Mon, 30 Nov 2026 03:12:08 +0000
+Subject: [PATCH 17/18] Read the Matrix Market demos with et_mmread from
+ private/
+
+EigTool's sparse demos called NIST's mmread.m, which neither EigTool
+nor GNU Octave ships, and found the .mtx files on the path. Read them
+by path with a small reader for the real coordinate files.
+---
+ dwave_demo.m         |  2 +-
+ olmstead_demo.m      |  4 ++--
+ pde_demo.m           |  4 ++--
+ private/et_mmread.m  | 53 ++++++++++++++++++++++++++++++++++++++++++++
+ rdbrusselator_demo.m |  4 ++--
+ tolosa_demo.m        |  4 ++--
+ 6 files changed, 62 insertions(+), 9 deletions(-)
+ create mode 100644 private/et_mmread.m
+
+diff --git a/dwave_demo.m b/dwave_demo.m
+index 468f942..0b8e963 100644
+--- a/dwave_demo.m
++++ b/dwave_demo.m
+@@ -14,7 +14,7 @@ function M = dwave_demo(N)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+   if N==2048,
+-    M = mmread('dw2048.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','dw2048.mtx'));
+   else
+     error('Sorry, no data for that dimension.');
+   end;
+diff --git a/olmstead_demo.m b/olmstead_demo.m
+index 42b1318..668d0e4 100644
+--- a/olmstead_demo.m
++++ b/olmstead_demo.m
+@@ -14,9 +14,9 @@ function M = olmstead_demo(N)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+   if N==500,
+-    M = mmread('olm500.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','olm500.mtx'));
+   elseif N==1000,
+-    M = mmread('olm1000.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','olm1000.mtx'));
+   else
+     error('Sorry, no data for that dimension.');
+   end;
+diff --git a/pde_demo.m b/pde_demo.m
+index 3bcb7e2..0f20e63 100644
+--- a/pde_demo.m
++++ b/pde_demo.m
+@@ -14,9 +14,9 @@ function M = pde_demo(N)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+   if N==900,
+-    M = mmread('pde900.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','pde900.mtx'));
+   elseif N==2961,
+-    M = mmread('pde2961.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','pde2961.mtx'));
+   else
+     error('Sorry, no data for that dimension.');
+   end;
+diff --git a/private/et_mmread.m b/private/et_mmread.m
+new file mode 100644
+index 0000000..45f82c7
+--- /dev/null
++++ b/private/et_mmread.m
+@@ -0,0 +1,53 @@
++function A = et_mmread(file)
++%ET_MMREAD  Read a real Matrix Market file (coordinate or array format).
++%   A = ET_MMREAD(FILE) returns a sparse matrix for coordinate files and a
++%   full one for array files.  EigTool's Matrix Market demos called NIST's
++%   mmread.m, which is not part of GNU Octave or EigTool; this reads the
++%   real general, symmetric and skew-symmetric files those demos use.
++fid = fopen(file, 'r');
++if fid < 0
++  error('et_mmread: cannot open %s', file);
++end
++cleanup = onCleanup(@() fclose(fid));
++header = lower(fgetl(fid));
++tok = strsplit(strtrim(header));
++if numel(tok) < 5 || ~strcmp(tok{1}, '%%matrixmarket') || ~strcmp(tok{2}, 'matrix')
++  error('et_mmread: %s is not a Matrix Market matrix file', file);
++end
++[fmt, field, symm] = deal(tok{3}, tok{4}, tok{5});
++if ~any(strcmp(field, {'real', 'integer', 'pattern'}))
++  error('et_mmread: %s field is not supported', field);
++end
++line = fgetl(fid);
++while ischar(line) && (isempty(strtrim(line)) || line(1) == '%')
++  line = fgetl(fid);
++end
++sz = sscanf(line, '%d');
++m = sz(1); n = sz(2);
++if strcmp(fmt, 'coordinate')
++  nz = sz(3);
++  if strcmp(field, 'pattern')
++    d = fscanf(fid, '%d %d', [2 nz]); v = ones(1, nz);
++  else
++    d = fscanf(fid, '%d %d %f', [3 nz]); v = d(3,:);
++  end
++  if size(d, 2) ~= nz
++    error('et_mmread: %s has %d entries, header says %d', file, size(d, 2), nz);
++  end
++  A = sparse(d(1,:), d(2,:), v, m, n);
++  off = d(1,:) ~= d(2,:);
++  switch symm
++    case 'general'
++    case 'symmetric'
++      A = A + sparse(d(2,off), d(1,off), v(off), m, n);
++    case 'skew-symmetric'
++      A = A - sparse(d(2,off), d(1,off), v(off), m, n);
++    otherwise
++      error('et_mmread: %s symmetry is not supported', symm);
++  end
++elseif strcmp(fmt, 'array') && strcmp(symm, 'general')
++  A = reshape(fscanf(fid, '%f', m*n), m, n);
++else
++  error('et_mmread: %s %s files are not supported', fmt, symm);
++end
++end
+diff --git a/rdbrusselator_demo.m b/rdbrusselator_demo.m
+index d3fb253..a98dbf3 100644
+--- a/rdbrusselator_demo.m
++++ b/rdbrusselator_demo.m
+@@ -14,9 +14,9 @@ function M = rdbrusselator_demo(N)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+   if N==800,
+-    M = mmread('rdb800l.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','rdb800l.mtx'));
+   elseif N==3200,
+-    M = mmread('rdb3200l.mtx');
++    M = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','rdb3200l.mtx'));
+   else
+     error('Sorry, no data for that dimension.');
+   end;
+diff --git a/tolosa_demo.m b/tolosa_demo.m
+index 731a5b3..5262d63 100644
+--- a/tolosa_demo.m
++++ b/tolosa_demo.m
+@@ -14,9 +14,9 @@ function T = tolosa_demo(N)
+ % Report bugs/request features at https://github.com/eigtool/eigtool/issues
+ 
+   if N==1090,
+-    T = mmread('tols1090.mtx');
++    T = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','tols1090.mtx'));
+   elseif N==4000,
+-    T = mmread('tols4000.mtx');
++    T = et_mmread(fullfile(fileparts(mfilename('fullpath')),'private','tols4000.mtx'));
+   else
+     error('Sorry, no data for that dimension.');
+   end;

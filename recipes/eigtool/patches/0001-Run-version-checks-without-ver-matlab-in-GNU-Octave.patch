@@ -1,7 +1,7 @@
 From 160fb638cce27fc5bd4a859ca3b2a934bddf9839 Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:07:14 +0000
-Subject: [PATCH 01/13] Run version checks without ver('matlab') in GNU Octave
+Subject: [PATCH 01/18] Run version checks without ver('matlab') in GNU Octave
 
 Octave has no 'matlab' entry for ver or verLessThan. Route both through
 private helpers that report MATLAB 7 behaviour (numeric graphics handles)

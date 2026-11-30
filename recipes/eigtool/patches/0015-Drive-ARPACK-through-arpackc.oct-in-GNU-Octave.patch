@@ -1,0 +1,156 @@
+From c00bf0fc19182dea6e2eb6a35b1f04de30b13e9e Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Mon, 30 Nov 2026 03:08:35 +0000
+Subject: [PATCH 15/18] Drive ARPACK through arpackc.oct in GNU Octave
+
+MATLAB's private arpackc MEX file overwrites its arguments in place;
+the Octave replacement returns what ARPACK writes, so each call takes
+those outputs back. aeigs12a also gets its own name, and stand-ins for
+MATLAB's private superiorfloat and its message objects.
+---
+ private/aeigs12a.m | 86 ++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 79 insertions(+), 7 deletions(-)
+
+diff --git a/private/aeigs12a.m b/private/aeigs12a.m
+index 346cb65..f480ef7 100644
+--- a/private/aeigs12a.m
++++ b/private/aeigs12a.m
+@@ -1,4 +1,4 @@
+-function  varargout = eigs(varargin)
++function  varargout = aeigs12a(varargin)
+ %EIGS  Find a few eigenvalues and eigenvectors of a matrix
+ %   D = EIGS(A) returns a vector of A's 6 largest magnitude eigenvalues.
+ %   A must be square and should be large and sparse.
+@@ -245,7 +245,11 @@ while (ido ~= 99)
+     t0 = cputime; % start timing ARPACK calls **aupd
+     
+     if isrealprob
+-        if et_verLessThan('8.2')                                         % mpe
++        if exist('OCTAVE_VERSION','builtin')  % arpackc.oct returns the arrays ARPACK writes
++           [ido, resid, v, iparam, ipntr, workd, workl, info] = arpackc( aupdfun, ido, ...
++            bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
++               v, ldv, iparam, ipntr, workd, workl, lworkl, info );
++        elseif et_verLessThan('8.2')                                     % mpe
+            arpackc( aupdfun, ido, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+                v, ldv, iparam, ipntr, workd, workl, lworkl, info );
+@@ -261,7 +265,11 @@ while (ido ~= 99)
+         % separate real and imaginary parts. Thus we need both.
+         zworkd(1:2:end-1) = real(workd);
+         zworkd(2:2:end) = imag(workd);
+-        if et_verLessThan('8.2')                                         % mpe
++        if exist('OCTAVE_VERSION','builtin')  % arpackc.oct returns the arrays ARPACK writes
++           [ido, resid, zv, iparam, ipntr, zworkd, workl, rwork, info] = arpackc( aupdfun, ido, ...
++            bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
++            zv, ldv, iparam, ipntr, zworkd, workl, lworkl, rwork, info );
++        elseif et_verLessThan('8.2')                                     % mpe
+            arpackc( aupdfun, ido, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+             zv, ldv, iparam, ipntr, zworkd, workl, lworkl, rwork, info );
+@@ -323,7 +331,7 @@ while (ido ~= 99)
+ %
+ %% Call the commands to update EigTool, and return if STOP has been pressed
+     iter = double(ipntr(15));
+-    if (iter > guiiter) & (ido ~= 99)
++    if (iter > guiiter) && (ido ~= 99)
+ 
+  % declare vars for nested function, due to new MATLAB scoping rules: mpe
+       isfield(opts,'eigtool');    % apparently vacuous line activates "opts": mpe
+@@ -377,7 +385,12 @@ end
+ 
+ if isrealprob
+     if issymA
+-        if et_verLessThan('8.2')                                         % mpe
++        if exist('OCTAVE_VERSION','builtin')  % arpackc.oct returns the arrays ARPACK writes
++           [d, v, workl, info] = arpackc( eupdfun, rvec, 'A', select, ...
++               d, v, ldv, sigma, ...
++            bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
++               v, ldv, iparam, ipntr, workd, workl, lworkl, info );
++        elseif et_verLessThan('8.2')                                     % mpe
+            arpackc( eupdfun, rvec, 'A', select, ...
+                d, v, ldv, sigma, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+@@ -402,7 +415,13 @@ if isrealprob
+         % If sigma is complex, isrealprob=true and we use [c,z]neupd.
+         % So use sigmar=sigma and sigmai=0 here in dneupd.
+         
+-        if et_verLessThan('8.2')                                         % mpe
++        if exist('OCTAVE_VERSION','builtin')  % arpackc.oct returns the arrays ARPACK writes
++           [d, di, v, workev, workl, info] = arpackc( eupdfun, rvec, 'A', select, ...
++               d, di, v, ldv, sigma, 0, workev, ...
++            bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
++               v, ldv, iparam, ipntr, workd, workl, lworkl, info );
++            d = complex(d,di);
++        elseif et_verLessThan('8.2')                                     % mpe
+            arpackc( eupdfun, rvec, 'A', select, ...
+                d, di, v, ldv, sigma, 0, workev, ...
+             bmat, intconvert(n), whch, nev, tol, resid, ncv, ...
+@@ -429,7 +448,18 @@ if isrealprob
+     end
+ else
+     zsigma = [real(sigma); imag(sigma)];
+-    if et_verLessThan('8.2')                                             % mpe
++    if exist('OCTAVE_VERSION','builtin')  % arpackc.oct returns the arrays ARPACK writes
++        [zd, zv, workev, workl, info] = arpackc( eupdfun, rvec, 'A', select, ...
++            zd, zv, ldv, zsigma, workev, ...
++          bmat, intconvert(n), whch, nev, tol, resid, ncv, zv, ...
++            ldv, iparam, ipntr, zworkd, workl, lworkl, ...
++            rwork, info );
++        if issymA
++            d = zd(1:2:end-1);
++        else
++            d = complex(zd(1:2:end-1),zd(2:2:end));
++        end
++    elseif et_verLessThan('8.2')                                         % mpe
+         arpackc( eupdfun, rvec, 'A', select, ...
+             zd, zv, ldv, zsigma, workev, ...
+           bmat, intconvert(n), whch, nev, tol, resid, ncv, zv, ...
+@@ -1491,6 +1521,48 @@ end % EIGS
+ %-------------------------------------------------------------------------%
+ % Subfunctions
+ %-------------------------------------------------------------------------%
++function msg = message(id, varargin)
++%MESSAGE  Text for MATLAB's message objects, which GNU Octave lacks.
++%   Returns the text, with '%' doubled, for ERROR and WARNING to use as
++%   a template; GETSTRING undoes the doubling.  Only the messages EigTool
++%   can reach are spelled out; the rest name the identifier and arguments.
++texts = struct( ...
++  'SigmaChangedToLA', 'For real symmetric problems, ''LR'' is replaced by ''LA''.', ...
++  'SigmaChangedToSA', 'For real symmetric problems, ''SR'' is replaced by ''SA''.', ...
++  'SigmaChangedToLM', 'For real symmetric problems, ''LI'' and ''SI'' are replaced by ''LM''.', ...
++  'ComplexShiftForHermitianProblem', 'Complex shift for a Hermitian problem.', ...
++  'NotAllEigsConverged', 'Only %d of the %d requested eigenvalues converged.', ...
++  'NoEigsConverged', 'None of the %d requested eigenvalues converged.', ...
++  'ARPACKroutineError', 'Error with ARPACK routine %s: info = %d', ...
++  'SigmaNearExactEig', 'sigma is close to an exact eigenvalue (rcond estimate %s).', ...
++  'UnknownIdo', 'Unknown value of ARPACK''s reverse communication flag ido.', ...
++  'single', 'eigs does not support single precision.', ...
++  'TooManyRequestedEigsForRealSym', 'Too many eigenvalues requested for a real symmetric problem.', ...
++  'TooManyRequestedEigsForComplexNonsym', 'Too many eigenvalues requested for a complex or nonsymmetric problem.');
++key = id(find(id == ':', 1, 'last')+1:end);
++if isfield(texts, key)
++  msg = sprintf(texts.(key), varargin{:});
++else
++  args = cellfun(@num2str, varargin, 'UniformOutput', false);
++  msg = strjoin([{id}, args], ' ');
++end
++msg = strrep(msg, '%', '%%');
++end % message
++
++function s = getString(msg)
++s = strrep(msg, '%%', '%');
++end % getString
++
++function cls = superiorfloat(varargin)
++%SUPERIORFLOAT  'single' if any argument is single, else 'double'.
++%   MATLAB's eigs calls its private superiorfloat, which GNU Octave lacks.
++if any(cellfun(@(x) isa(x,'single'), varargin))
++    cls = 'single';
++else
++    cls = 'double';
++end
++end % superiorfloat
++
+ function tf = ishermitian(A)
+ %ISHERMITIAN
+ tf = isequal(A,A');

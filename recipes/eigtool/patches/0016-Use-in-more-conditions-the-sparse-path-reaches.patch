@@ -1,0 +1,68 @@
+From 5e335a2949194a37479a49fbcc2a27085273801a Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Mon, 30 Nov 2026 03:08:35 +0000
+Subject: [PATCH 16/18] Use && in more conditions the sparse path reaches
+
+---
+ private/arpackgui_update.m | 4 ++--
+ private/extract_mtx.m      | 6 +++---
+ private/switch_redraw.m    | 2 +-
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/private/arpackgui_update.m b/private/arpackgui_update.m
+index 1067808..3ba3638 100644
+--- a/private/arpackgui_update.m
++++ b/private/arpackgui_update.m
+@@ -158,13 +158,13 @@
+   cur_state = get(mnu_itm_h,'checked');
+   cur_state2 = get(mnu_itm_h2,'checked');
+   cur_state3 = get(mnu_itm_h3,'checked');
+-  if ~strcmp(cur_state,'on') & ~strcmp(cur_state2,'on') & ~strcmp(cur_state3,'on'),
++  if ~strcmp(cur_state,'on') && ~strcmp(cur_state2,'on') && ~strcmp(cur_state3,'on'),
+     drawnow;
+     return;
+   end;
+ 
+ % Compute the pseudospectra too?
+-  if strcmp(cur_state3,'on') & ~isempty(prevH),
++  if strcmp(cur_state3,'on') && ~isempty(prevH),
+ 
+     popts.ax = ax;
+     popts.fig = fig;
+diff --git a/private/extract_mtx.m b/private/extract_mtx.m
+index 714662c..eea98bb 100644
+--- a/private/extract_mtx.m
++++ b/private/extract_mtx.m
+@@ -30,8 +30,8 @@
+ 
+ %% These might not exist if we're calling this script DURING eigs
+ %% computation
+-  if ~exist('gui_v','var') & exist('v','var'), gui_v = v; end;
+-  if ~exist('gui_zv','var') & exist('zv','var'), gui_zv = zv; end;
++  if ~exist('gui_v','var') && exist('v','var'), gui_v = v; end;
++  if ~exist('gui_zv','var') && exist('zv','var'), gui_zv = zv; end;
+ 
+ %% Calculate the value of the last entry in the matrix H
+ %% (not returned by ARPACK)
+@@ -53,7 +53,7 @@
+ 
+ % If we have a real, symmetric problem, we can get the value we need
+ % without recomputing it
+-  if isrealprob & issymA,
++  if isrealprob && issymA,
+     beta = workl(ih);
+   else
+     if Amatrix==1, w = A * thev(:,end);
+diff --git a/private/switch_redraw.m b/private/switch_redraw.m
+index 665b5fd..4b72fc3 100644
+--- a/private/switch_redraw.m
++++ b/private/switch_redraw.m
+@@ -394,7 +394,7 @@ function ps_data = switch_redraw(fig,cax,this_ver,ps_data)
+ 
+ % Use the axes from opts.ax if they were defined, otherwise just use
+ % what is left after the eigs computation.
+-    if ~isempty(ps_data.init_opts.ax) & ~ps_data.init_opts.direct,
++    if ~isempty(ps_data.init_opts.ax) && ~ps_data.init_opts.direct,
+       ps_data.zoom_list{ps_data.zoom_pos}.ax = ps_data.init_opts.ax;
+     elseif ~ishandle(save_hdl)
+       ps_data.zoom_list{ps_data.zoom_pos}.ax = axis(cax);

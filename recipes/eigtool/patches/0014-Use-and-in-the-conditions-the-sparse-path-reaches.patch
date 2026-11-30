@@ -1,0 +1,70 @@
+From 0d47c45af06a5f5f3ddb2f2f97fe21aae4fcc54e Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Mon, 30 Nov 2026 03:05:06 +0000
+Subject: [PATCH 14/18] Use || and && in the conditions the sparse path reaches
+
+---
+ private/check_opts.m     | 4 ++--
+ private/grow_main_axes.m | 2 +-
+ private/new_matrix.m     | 6 +++---
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/private/check_opts.m b/private/check_opts.m
+index 886258e..db711cb 100644
+--- a/private/check_opts.m
++++ b/private/check_opts.m
+@@ -445,8 +445,8 @@ end;
+ 
+ %% Check the direct parameter
+ if isfield(opts,'direct'),
+-  if isnumeric(opts.direct) & length(opts.direct)==1 ...
+-     & (opts.direct==0 | opts.direct==1),
++  if isnumeric(opts.direct) && length(opts.direct)==1 ...
++     && (opts.direct==0 || opts.direct==1),
+     direct = opts.direct;
+   else
+     warning('Invalid option: direct contains invalid data; using default value.');
+diff --git a/private/grow_main_axes.m b/private/grow_main_axes.m
+index 5cc26ef..31d1027 100644
+--- a/private/grow_main_axes.m
++++ b/private/grow_main_axes.m
+@@ -40,7 +40,7 @@ if grow==1 && (strcmp(get(cb_h,'visible'),'on') || strcmp(get(ma_h,'visible'),'o
+   set(ma_h,'Position',ma_pos);
+ 
+ % If grow==0, we're shrinking them back again
+-elseif grow==0 & strcmp(get(cb_h,'visible'),'off'),
++elseif grow==0 && strcmp(get(cb_h,'visible'),'off'),
+ 
+   mnu_itm_h = et_findtag(fig,'DisplayColourbar');
+   cur_state = get(mnu_itm_h,'checked');
+diff --git a/private/new_matrix.m b/private/new_matrix.m
+index c09df5b..7f20ca7 100644
+--- a/private/new_matrix.m
++++ b/private/new_matrix.m
+@@ -308,7 +308,7 @@ end;
+ 
+ %% ps_data.matrix contains the matrix to compute pseudospectra of
+ %% ps_data.ews contains the eigenvalues
+-  if m==n & ~issparse(A) & direct_method,
++  if m==n && ~issparse(A) && direct_method,
+     ps_data = update_messagebar(fig,ps_data,38);
+     [ps_data.schur_unitary_mtx,ps_data.schur_matrix,actual_ews] = ...
+                 fact(A,ps_data.no_waitbar);
+@@ -325,7 +325,7 @@ end;
+     ps_data.unitary_mtx = ps_data.input_unitary_mtx*ps_data.unitary_mtx;
+ 
+     ps_data.projection_on = 1;
+-  elseif issparse(A) | ps_data.isHessenberg | direct_method==0,
++  elseif issparse(A) || ps_data.isHessenberg || direct_method==0,
+     ps_data.matrix = A;
+     ps_data.unitary_mtx = ps_data.input_unitary_mtx;
+     ps_data.matrix2 = 1;
+@@ -471,7 +471,7 @@ end;
+ 
+ % If iterative was selected via options, just proceed with computation
+ % Do the same if iterative was selected via a default, but print_plot==1. % mpe
+-    if direct==0|((direct_method==0)&(print_plot==1)),                    % mpe
++    if direct==0||((direct_method==0)&&(print_plot==1)),                    % mpe
+ 
+ %% Pretend the 'Redraw' button has been pressed - we now have our area sorted.
+       ps_data = switch_redraw(fig,cax,this_ver,ps_data);

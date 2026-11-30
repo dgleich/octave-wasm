@@ -29,7 +29,8 @@ OUTS = """() => [...document.querySelectorAll('.jp-CodeConsole-content .jp-Outpu
                                      : o.innerText)"""
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    # CHROMIUM_ARGS (space-separated) adds command-line switches, e.g. logging.
+    browser = p.chromium.launch(args=os.environ.get("CHROMIUM_ARGS", "").split())
     ctx = browser.new_context(viewport={"width": 1100, "height": 1600})
     dump = os.environ.get("PLOTLY_DUMP")
     if dump:

@@ -1,0 +1,26 @@
+From e1048e3e1b27be2756b3c626448648c375e6152a Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Mon, 30 Nov 2026 03:12:08 +0000
+Subject: [PATCH 18/18] Use && in markov_demo's conditions
+
+---
+ markov_demo.m | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/markov_demo.m b/markov_demo.m
+index 19935c9..bc7c104 100644
+--- a/markov_demo.m
++++ b/markov_demo.m
+@@ -31,10 +31,10 @@ for i = 0:N, for j=0:N-i
+ % down
+    if i==0, indx1=-1; else indx1 = Id(i-1+1,j+1); end;
+    if j==0, indx2=-1; else indx2 = Id(i+1,j-1+1); end;
+-   if (indx1>0)&(indx2>0)
++   if (indx1>0)&&(indx2>0)
+        M(Id(i+1,j+1), indx1) = (i+j)/(2*N);
+        M(Id(i+1,j+1), indx2) = (i+j)/(2*N);
+-   elseif (indx1<0)&(indx2<0)
++   elseif (indx1<0)&&(indx2<0)
+    elseif (indx1<0) 
+        M(Id(i+1,j+1), indx2) = (i+j)/N;
+    elseif (indx2<0) 

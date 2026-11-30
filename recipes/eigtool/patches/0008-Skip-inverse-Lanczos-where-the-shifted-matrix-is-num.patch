@@ -1,7 +1,7 @@
 From 72bde370f4dfedfe1e34ffd601feaae65d1f324c Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 02:20:55 +0000
-Subject: [PATCH 08/13] Skip inverse Lanczos where the shifted matrix is
+Subject: [PATCH 08/18] Skip inverse Lanczos where the shifted matrix is
  numerically singular
 
 At grid points inside the roundoff-level pseudospectrum the triangular

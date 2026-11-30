@@ -1,7 +1,7 @@
 From b4a4203244eb0081ca22df6739a2f7cd4445f0fb Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 05:13:51 +0000
-Subject: [PATCH 13/13] Look up GUI objects by Tag without reading all their
+Subject: [PATCH 13/18] Look up GUI objects by Tag without reading all their
  properties
 
 findobj(h,'Tag',t) reads every property of every object below h (__get__),

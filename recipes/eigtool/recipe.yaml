@@ -26,11 +26,26 @@ source:
   - patches/0011-Draw-the-printable-plot-where-the-toolkit-cannot-sho.patch
   - patches/0012-Use-at-psa_computation-line-576-no-waitbar-under-plo.patch
   - patches/0013-Look-up-GUI-objects-by-Tag-without-reading-all-their.patch
+  - patches/0014-Use-and-in-the-conditions-the-sparse-path-reaches.patch
+  - patches/0015-Drive-ARPACK-through-arpackc.oct-in-GNU-Octave.patch
+  - patches/0016-Use-in-more-conditions-the-sparse-path-reaches.patch
+  - patches/0017-Read-the-Matrix-Market-demos-with-et_mmread-from-pri.patch
+  - patches/0018-Use-in-markov_demo-s-conditions.patch
 
 build:
   number: 0
-  noarch: generic
   script: build.sh
+
+requirements:
+  # arpackc.oct (arpackc.cc here) replaces MATLAB's private arpackc MEX file
+  # for the sparse demos; it calls the ARPACK routines in liboctave.
+  build:
+  - ${{ compiler("cxx") }}
+  host:
+  # our octave with SuiteSparse (local recipe ../octave, build number 100)
+  - octave ==10.3.0 *_100
+  run:
+  - octave ==10.3.0 *_100
 
 about:
   homepage: https://github.com/eigtool/eigtool

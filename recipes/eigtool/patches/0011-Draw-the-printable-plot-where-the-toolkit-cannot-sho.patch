@@ -1,7 +1,7 @@
 From 67bb26783a133922a04694e81e34e6fc7990c310 Mon Sep 17 00:00:00 2001
 From: David Gleich <dgleich@purdue.edu>
 Date: Wed, 18 Nov 2026 04:26:13 +0000
-Subject: [PATCH 11/13] Draw the printable plot where the toolkit cannot show
+Subject: [PATCH 11/18] Draw the printable plot where the toolkit cannot show
  the GUI
 
 Octave's plotly toolkit (JupyterLite) renders axes but not uicontrols or
