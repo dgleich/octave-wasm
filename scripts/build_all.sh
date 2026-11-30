@@ -40,7 +40,7 @@ fi
 
 # --- packages --------------------------------------------------------------
 if [ "${1:-}" != "--skip-packages" ]; then
-  for r in lapack suitesparse fftw sundials octave xeus-octave eigtool; do
+  for r in lapack qrupdate suitesparse fftw sundials octave xeus-octave eigtool; do
     echo "== building $r (log: $W/logs/$r.log)"
     "$ROOT/scripts/rb.sh" "$ROOT/recipes/$r" > "$W/logs/$r.log" 2>&1 \
       || { tail -40 "$W/logs/$r.log"; exit 1; }

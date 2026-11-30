@@ -98,6 +98,28 @@ test -f arpack_link_check.wasm
 if grep -q "signature mismatch: dseupd_" arpack_link_check.log; then echo "dseupd_ signature mismatch"; exit 1; fi
 export octave_cv_lib_arpack=yes
 
+# qrupdate (local recipe ../qrupdate, static) for qrupdate, qrinsert,
+# qrdelete, qrshift, cholupdate, cholinsert, choldelete, cholshift and
+# luupdate. Same probe problem and same remedy as ARPACK; configure also
+# links a second Fortran probe for the LU updates (slup1up).
+QRUPDATE_LIBS="-lqrupdate $SS_CONFIG"
+cat > qrupdate_link_check.c <<'EOF2'
+#define P void *
+/* sqr1up(m,n,k,Q,ldq,R,ldr,u,v,w) and slup1up(m,n,L,ldl,R,ldr,P,u,v,w) */
+extern void sqr1up_(P,P,P,P,P,P,P,P,P,P);
+extern void slup1up_(P,P,P,P,P,P,P,P,P,P);
+int main(void) {
+  volatile int never = 0;
+  if (never) { sqr1up_(0,0,0,0,0,0,0,0,0,0); slup1up_(0,0,0,0,0,0,0,0,0,0); }
+  return 0;
+}
+EOF2
+$CC $CFLAGS $LDFLAGS -L$PREFIX/lib qrupdate_link_check.c -o qrupdate_link_check.js $QRUPDATE_LIBS 2>&1 | tee qrupdate_link_check.log
+test -f qrupdate_link_check.wasm
+if grep -q "signature mismatch" qrupdate_link_check.log; then echo "qrupdate signature mismatch"; exit 1; fi
+export octave_cv_lib_qrupdate=yes
+export octave_cv_func_slup1up=yes
+
 # Override some tests
 # (upstream also set ac_octave_suitesparseconfig_pkg_check=no; it is not
 # needed here because the --with-* options above give the libraries directly)
@@ -177,7 +199,7 @@ emconfigure ../configure \
    --without-hdf5 \
    --without-opengl \
    --without-qhull_r \
-   --without-qrupdate \
+   --with-qrupdate="$QRUPDATE_LIBS" \
    --without-z \
    --without-framework-carbon \
    --without-framework-opengl \
@@ -188,7 +210,7 @@ emconfigure ../configure \
 || { cat config.log; exit 1; }
 
 # Fail early if any SuiteSparse component was silently dropped.
-for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG ARPACK FFTW3 FFTW3F SUNDIALS SUNDIALS_SUNLINSOL_KLU; do
+for lib in AMD CAMD COLAMD CCOLAMD CHOLMOD CXSPARSE KLU UMFPACK SUITESPARSECONFIG ARPACK FFTW3 FFTW3F SUNDIALS SUNDIALS_SUNLINSOL_KLU QRUPDATE QRUPDATE_LUU; do
   grep -q "^#define HAVE_${lib} 1" config.h || { echo "configure did not enable ${lib}"; grep -n -i "${lib}" config.log | tail -30; exit 1; }
 done
 

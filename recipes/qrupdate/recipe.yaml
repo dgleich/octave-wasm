@@ -1,0 +1,45 @@
+context:
+  name: qrupdate
+  version: 1.3.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  # qrupdate-ng, the maintained fork of Jaroslav Hajek's qrupdate (CMake build).
+  url: https://github.com/mpimd-csc/qrupdate-ng/releases/download/v${{ version }}/qrupdate-ng-${{ version }}.tar.gz
+  sha256: 7c6b3c6d96eb7941379899d8a5940cf9aeee2ee66729179aeac024ff8e309c6a
+  patches:
+  # The example and test programs are wasm executables (see build.sh).
+  - patches/0001-Option-to-skip-the-example-and-test-programs.patch
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  # The flang that recipes/lapack uses (see there), compiled through the same
+  # call-site ABI fix.
+  - flang_${{ target_platform }} ==20.1.7
+  - micromamba
+  - cmake
+  - ninja
+  - python
+  host:
+  # our LAPACK and BLAS (local recipe ../lapack, build number 100)
+  - libblas ==3.12.1 *_100
+  - liblapack ==3.12.1 *_100
+
+tests:
+- package_contents:
+    files:
+    - lib/libqrupdate.a
+
+about:
+  homepage: https://github.com/mpimd-csc/qrupdate-ng
+  license: GPL-3.0-or-later
+  license_file: LICENSE
+  summary: qrupdate-ng as a static wasm32 library, for Octave's qrupdate, cholupdate and luupdate
