@@ -1,0 +1,58 @@
+From: David Gleich <dgleich@purdue.edu>
+Subject: [PATCH] Read help text from the doc cache in WebAssembly
+
+help converts Texinfo docstrings to plain text by running the makeinfo
+program, and WebAssembly cannot start subprocesses, so "help lu" failed
+with "system: unable to start subprocess for 'makeinfo ...'".  The doc
+cache (etc/doc-cache) already holds makeinfo's plain-text output for every
+function in the manual, so on emscripten help takes the text from there.
+Functions the cache lacks get the raw Texinfo with the existing warning.
+---
+--- a/scripts/help/help.m
++++ b/scripts/help/help.m
+@@ -107,7 +107,7 @@
+       case "plain text"
+         status = 0;
+       case "texinfo"
+-        [text, status] = __makeinfo__ (text, "plain text");
++        [text, status] = texinfo_to_plain_text (name, text);
+       case "html"
+         [text, status] = strip_html_tags (text);
+       case "not documented"
+@@ -139,6 +139,27 @@
+ 
+ endfunction
+ 
++function [text, status] = texinfo_to_plain_text (name, text)
++  if (any (strfind (__octave_config_info__ ("canonical_host_type"),
++                    "emscripten")))
++    ## WebAssembly cannot start the makeinfo program.  The doc cache holds
++    ## the plain text makeinfo rendered for every function in the manual
++    ## when Octave was built.  STATUS is 1, with TEXT the raw Texinfo
++    ## source, if the cache has no entry for NAME.
++    persistent cache = {};
++    if (isempty (cache))
++      cache = getfield (load (doc_cache_file ()), "cache");
++    endif
++    idx = find (strcmp (cache(1,:), name), 1);
++    status = isempty (idx);
++    if (! status)
++      text = cache{2,idx};
++    endif
++  else
++    [text, status] = __makeinfo__ (text, "plain text");
++  endif
++endfunction
++
+ function retval = do_list_operators ()
+   retval = sprintf ("*** operators:\n\n%s\n%s\n\n",
+                     list_in_columns (__operators__ ()),
+@@ -189,7 +210,7 @@
+       case "plain text"
+         status = 0;
+       case "texinfo"
+-        [text, status] = __makeinfo__ (text, "plain text");
++        [text, status] = texinfo_to_plain_text (name, text);
+       case "html"
+         [text, status] = strip_html_tags (text);
+     endswitch

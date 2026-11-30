@@ -53,4 +53,7 @@ emt_probe_line('quad',     @() sprintf('%.6f', quad(@(x) x.^2, 0, 1)));
 emt_probe_line('filter',   @() sprintf('%.4f', filter(1, [1 -0.5], ones(1,5))(end)));
 emt_probe_line('conv',     @() sprintf('%d', conv([1 1], [1 -1])(end)));
 emt_probe_line('residue',  @() sprintf('%.3f', residue([1], [1 3 2])(1)));
+% help renders Texinfo with the makeinfo program, which the browser cannot
+% start; octave patch 0025 reads the prebuilt doc cache instead.
+emt_probe_line('help',     @() sprintf('%d', numel(strfind(help('lu'), 'Compute the LU decomposition'))));
 disp('DONE-MARKER')
