@@ -24,12 +24,12 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Upload and deploy are separate jobs, as in GitHub's Pages template: with
+# both in one job, deploy-pages often could not yet find the artifact the
+# step before had uploaded ("No artifacts named github-pages were found").
 jobs:
-  deploy:
+  upload:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Download the built site from the release
         env:
@@ -43,5 +43,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+  deploy:
+    needs: upload
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
