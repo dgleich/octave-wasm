@@ -1,0 +1,202 @@
+From d669d13ae20dcca49bedee4bb1b808095aea3b3d Mon Sep 17 00:00:00 2001
+From: David Gleich <dgleich@purdue.edu>
+Date: Thu, 3 Dec 2026 16:22:32 +0000
+Subject: [PATCH] Draw images in plotly toolkit
+
+image, imagesc and imshow objects (and the color strip of a colorbar,
+which is an image in its own axes) were skipped, so their axes drew
+empty. Indexed images become heatmaps through the axes colormap, scaled
+to CLim or indexed directly as Octave does; truecolor images become
+plotly image traces. XData/YData give the first and last pixel centres.
+---
+ include/xeus-octave/tk_plotly.hpp |  16 ++++
+ src/tk_plotly.cpp                 | 142 ++++++++++++++++++++++++++++++
+ 2 files changed, 158 insertions(+)
+
+diff --git a/include/xeus-octave/tk_plotly.hpp b/include/xeus-octave/tk_plotly.hpp
+index f16d115..33e6c33 100644
+--- a/include/xeus-octave/tk_plotly.hpp
++++ b/include/xeus-octave/tk_plotly.hpp
+@@ -135,6 +135,22 @@ private:
+     nl::json& surf, bool visible, Matrix xdata, Matrix ydata, Matrix zdata, Matrix cdata, Matrix colorMap, Matrix clim
+   ) const;
+ 
++  /**
++   * Fill a 2d trace for an image object (image, imagesc, imshow, and the
++   * color strip of a colorbar): a heatmap through the colormap for indexed
++   * images, a plotly image trace for truecolor ones.
++   */
++  void image(
++    nl::json& img,
++    bool visible,
++    Matrix xdata,
++    Matrix ydata,
++    octave_value const& cdata,
++    bool direct,
++    Matrix colorMap,
++    Matrix clim
++  ) const;
++
+   /**
+    * Append 2d traces for patch objects (patch, fill, and the patches inside
+    * contour, bar and area groups) to @p data. Patches of the same style are
+diff --git a/src/tk_plotly.cpp b/src/tk_plotly.cpp
+index d444d42..1c14d3a 100644
+--- a/src/tk_plotly.cpp
++++ b/src/tk_plotly.cpp
+@@ -489,6 +489,35 @@ void plotly_graphics_toolkit::redraw_figure(octave::graphics_object const& go) c
+               setLegendVisibility(plot["data"][dNumber], surfaceProperties.get_displayname());
+             }
+           }
++          else if (d.isa("image"))
++          {
++            auto& imageProperties = dynamic_cast<octave::image::properties&>(d.get_properties());
++
++            if (axisProperties.get_is2D())
++            {
++              plot["data"][dNumber]["xaxis"] = "x" + axNumber;
++              plot["data"][dNumber]["yaxis"] = "y" + axNumber;
++
++              image(
++                plot["data"][dNumber],
++                imageProperties.is_visible(),
++                imageProperties.get_xdata().matrix_value(),
++                imageProperties.get_ydata().matrix_value(),
++                imageProperties.get_cdata(),
++                imageProperties.cdatamapping_is("direct"),
++                axisProperties.get("colormap").matrix_value(),
++                axisProperties.get_clim().matrix_value()
++              );
++
++              if (isLegend)
++                plot["data"][dNumber]["hoverinfo"] = "none";
++
++              // Plotly ties the y scale to x for image traces (square
++              // pixels). Octave sets the limits itself, and stretches
++              // the image to the axes unless asked (axis image, equal).
++              plot["layout"]["yaxis" + axNumber]["scaleanchor"] = false;
++            }
++          }
+           else if (d.isa("patch"))
+           {
+             if (axisProperties.get_is2D())
+@@ -1186,6 +1215,119 @@ void plotly_graphics_toolkit::surface(
+   surf["contours"]["z"]["highlightwidth"] = 1;
+ }
+ 
++void plotly_graphics_toolkit::image(
++  nl::json& img,
++  bool visible,
++  Matrix xdata,
++  Matrix ydata,
++  octave_value const& cdata,
++  bool direct,
++  Matrix colorMap,
++  Matrix clim
++) const
++{
++  dim_vector dims = cdata.dims();
++  octave_idx_type const rows = dims(0);
++  octave_idx_type const cols = dims(1);
++  bool const truecolor = dims.ndims() == 3 && dims(2) == 3;
++  if (rows == 0 || cols == 0)
++  {
++    img["type"] = "heatmap";
++    img["visible"] = false;
++    return;
++  }
++
++  // XData and YData give the centres of the first and last pixels (a single
++  // value is the first centre); pixels are evenly spaced between them.
++  auto spacing = [](Matrix const& d, octave_idx_type n, double& start, double& step)
++  {
++    start = d.numel() > 0 ? d(0) : 1;
++    double const last = d.numel() > 1 ? d(d.numel() - 1) : start + (n - 1);
++    step = n > 1 ? (last - start) / (n - 1) : 1;
++  };
++  double x0, dx, y0, dy;
++  spacing(xdata, cols, x0, dx);
++  spacing(ydata, rows, y0, dy);
++
++  img["visible"] = visible;
++  img["x0"] = x0;
++  img["dx"] = dx;
++  img["y0"] = y0;
++  img["dy"] = dy;
++
++  NDArray values = cdata.array_value();
++  bool const integer = cdata.isinteger();
++
++  if (truecolor)
++  {
++    // RGB in [0, 1] for floating point, the full range for integer classes;
++    // the plotly image trace wants 0..255.
++    double scale = 255;
++    if (cdata.is_uint8_type() || cdata.is_int8_type())
++      scale = 1;
++    else if (cdata.is_uint16_type() || cdata.is_int16_type())
++      scale = 255.0 / 65535.0;
++    else if (integer)
++      scale = 255.0 / 4294967295.0;
++    img["type"] = "image";
++    img["colormodel"] = "rgb";
++    for (octave_idx_type i = 0; i < rows; i++)
++      for (octave_idx_type j = 0; j < cols; j++)
++        for (octave_idx_type k = 0; k < 3; k++)
++        {
++          double v = values(i, j, k) * scale;
++          v = std::isnan(v) ? 0 : std::min(255.0, std::max(0.0, v));
++          img["z"][static_cast<std::size_t>(i)][static_cast<std::size_t>(j)][static_cast<std::size_t>(k)] = v;
++        }
++    return;
++  }
++
++  // Indexed image: a heatmap through the colormap. With "scaled" mapping the
++  // axes CLim spans the colormap; with "direct" mapping the values are
++  // 1-based colormap rows (0-based for integer classes).
++  octave_idx_type const ncolors = colorMap.rows();
++  img["type"] = "heatmap";
++  img["showscale"] = false;
++  img["zauto"] = false;
++  if (direct)
++  {
++    img["zmin"] = 1;
++    img["zmax"] = std::max<octave_idx_type>(ncolors, 2);
++  }
++  else
++  {
++    img["zmin"] = clim(0);
++    img["zmax"] = clim(1);
++  }
++  for (octave_idx_type i = 0; i < rows; i++)
++    for (octave_idx_type j = 0; j < cols; j++)
++    {
++      double v = values(i, j);
++      auto& z = img["z"][static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
++      if (std::isnan(v))
++      {
++        z = nullptr;
++        continue;
++      }
++      if (direct)
++      {
++        // Octave rounds down and clamps direct indices into the colormap.
++        v = std::floor(v) + (integer ? 1 : 0);
++        v = std::min<double>(ncolors, std::max(1.0, v));
++      }
++      z = v;
++    }
++
++  for (octave_idx_type i = 0; i < ncolors; i++)
++  {
++    auto const ui = static_cast<std::size_t>(i);
++    img["colorscale"][ui][0] = ncolors > 1 ? static_cast<double>(i) / static_cast<double>(ncolors - 1) : 0.0;
++    img["colorscale"][ui][1] = matrix2rgb(colorMap.row(i));
++  }
++  if (ncolors == 1)
++    img["colorscale"][1] = {1.0, matrix2rgb(colorMap.row(0))};
++}
++
+ namespace
+ {
+ /**

@@ -15,6 +15,7 @@ source:
   - patches/0003-Draw-patches-contours-fills-and-bars-in-plotly-toolkit.patch
   - patches/0004-Show-only-visible-figures-and-place-axes-in-any-units.patch
   - patches/0005-Redraw-figures-that-the-plotly-renderer-has-already-.patch
+  - patches/0006-Draw-images-in-plotly-toolkit.patch
 
 build:
   # Local build against our octave (build 100, with SuiteSparse).
