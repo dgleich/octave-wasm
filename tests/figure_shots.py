@@ -6,12 +6,13 @@
 import functools, http.server, socketserver, sys, threading, urllib.parse, json, time
 from playwright.sync_api import sync_playwright
 site, script, out = sys.argv[1:4]
+REMOTE = site.startswith("http")
 code = open(script).read() + "\ndisp('DONE-MARKER')\n"
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
-httpd = socketserver.ThreadingTCPServer(("127.0.0.1",0), functools.partial(Q, directory=site))
-threading.Thread(target=httpd.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{httpd.server_address[1]}/repl/index.html?kernel=xoctave&showBanner=0&code=" + urllib.parse.quote(code)
+if not REMOTE: httpd = socketserver.ThreadingTCPServer(("127.0.0.1",0), functools.partial(Q, directory=site))
+if not REMOTE: threading.Thread(target=httpd.serve_forever, daemon=True).start()
+url = (site.rstrip("/") if REMOTE else f"http://127.0.0.1:{httpd.server_address[1]}") + f"/repl/index.html?kernel=xoctave&showBanner=0&code=" + urllib.parse.quote(code)
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width':900,'height':900})
     errs=[]; pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
